@@ -1,0 +1,3992 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F4EF" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Car Care" />
+  <title>Car Care Manager - 個人車輛保養管理</title>
+
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            milk: {
+              bg: '#F7F4EF',
+              card: '#FFFFFF',
+              text: '#403A35',
+              sub: '#93877B',
+              primary: '#B69B82',
+              dark: '#80664F',
+              light: '#E9DED1',
+              border: '#EAE4DC',
+              success: '#6E8B74',
+              successBg: '#EDF3EE',
+              warn: '#C88A55',
+              warnBg: '#FAF1E8',
+              danger: '#B86458',
+              dangerBg: '#F9ECEA',
+            }
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(64, 58, 53, 0.05)',
+            'nav': '0 -4px 16px rgba(64, 58, 53, 0.04)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F7F4EF;
+      color: #403A35;
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      width: 100%;
+    }
+
+    /* 隱藏捲軸但保留捲動功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* iOS Safe Area 處理 */
+    .pt-safe {
+      padding-top: max(12px, var(--safe-top));
+    }
+    .pb-safe-nav {
+      padding-bottom: calc(74px + var(--safe-bottom));
+    }
+    .bottom-nav-bar {
+      padding-bottom: max(8px, var(--safe-bottom));
+    }
+
+    /* 表單元素奶茶色微調 */
+    input, select, textarea {
+      font-size: 16px !important; /* 防止 iPhone Safari 自動放大 */
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #B69B82;
+      box-shadow: 0 0 0 3px rgba(182, 155, 130, 0.18);
+    }
+
+    /* 抽屜與彈窗過渡 */
+    .modal-backdrop {
+      transition: opacity 0.2s ease;
+    }
+    .drawer-panel {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-milk-light selection:text-milk-dark">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-milk-bg/90 backdrop-blur-md border-b border-milk-border pt-safe">
+    <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-milk-primary flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="car" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-milk-text leading-tight">Car Care Manager</h1>
+          <p id="headerVehicleSubtitle" class="text-[11px] text-milk-sub leading-tight">2017 Nissan Livina</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 車輛切換器（預留多車管理） -->
+        <button id="btnVehicleSwitcher" onclick="app.openVehicleModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-milk-border text-xs font-medium text-milk-text active:scale-95 transition">
+          <span id="headerPlateText">車輛設定</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-milk-sub"></i>
+        </button>
+
+        <!-- 提醒中心快捷按鈕 -->
+        <button onclick="app.navigate('reminders')" class="relative w-9 h-9 rounded-xl bg-white border border-milk-border flex items-center justify-center text-milk-text active:scale-95 transition" aria-label="提醒中心">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="headerAlertBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-milk-danger text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 離線與資料備份提示橫幅 -->
+  <div id="backupWarningBanner" class="hidden max-w-3xl mx-auto px-4 pt-3">
+    <div class="bg-milk-warnBg border border-milk-warn/30 rounded-2xl p-3 flex items-start justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <i data-lucide="shield-alert" class="w-4 h-4 text-milk-warn shrink-0 mt-0.5"></i>
+        <div class="text-xs text-milk-text leading-relaxed">
+          <span class="font-semibold">本機離線儲存提醒：</span>所有資料皆保存在此裝置瀏覽器中。為避免 iOS 系統清理空間導致資料遺失，建議定期匯出 JSON 完整備份。
+        </div>
+      </div>
+      <button onclick="app.dismissBackupBanner()" class="text-milk-sub p-1 shrink-0" aria-label="關閉提示">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- 主要內容容器 -->
+  <main id="mainContainer" class="max-w-3xl mx-auto px-4 pt-4 pb-safe-nav space-y-5">
+    <!-- 各分頁動態渲染於此 -->
+  </main>
+
+  <!-- 底部導覽列（手機優先 + iOS Safe Area） -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-milk-border shadow-nav bottom-nav-bar">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 h-14">
+      <button onclick="app.navigate('dashboard')" data-nav="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-milk-dark font-semibold">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span class="text-[11px]">首頁</span>
+      </button>
+      <button onclick="app.navigate('maintenance')" data-nav="maintenance" class="nav-btn flex flex-col items-center justify-center gap-1 text-milk-sub">
+        <i data-lucide="wrench" class="w-5 h-5"></i>
+        <span class="text-[11px]">保養</span>
+      </button>
+      <button onclick="app.navigate('consumables')" data-nav="consumables" class="nav-btn flex flex-col items-center justify-center gap-1 text-milk-sub">
+        <i data-lucide="layers" class="w-5 h-5"></i>
+        <span class="text-[11px]">耗材</span>
+      </button>
+      <button onclick="app.navigate('expenses')" data-nav="expenses" class="nav-btn flex flex-col items-center justify-center gap-1 text-milk-sub">
+        <i data-lucide="wallet" class="w-5 h-5"></i>
+        <span class="text-[11px]">費用</span>
+      </button>
+      <button onclick="app.navigate('more')" data-nav="more" class="nav-btn flex flex-col items-center justify-center gap-1 text-milk-sub">
+        <i data-lucide="grid" class="w-5 h-5"></i>
+        <span class="text-[11px]">更多</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 全域 Modal / Drawer 容器 -->
+  <div id="modalRoot" class="fixed inset-0 z-50 hidden">
+    <div id="modalBackdrop" onclick="app.closeModal()" class="modal-backdrop absolute inset-0 bg-milk-text/40 backdrop-blur-[2px] opacity-0"></div>
+    <div id="modalSheet" class="drawer-panel absolute bottom-0 left-0 right-0 max-w-3xl mx-auto bg-milk-bg rounded-t-3xl shadow-2xl max-h-[92vh] flex flex-col translate-y-full">
+      <div class="px-5 pt-3 pb-3 bg-white rounded-t-3xl border-b border-milk-border flex items-center justify-between shrink-0">
+        <div class="w-10 h-1 bg-milk-border rounded-full mx-auto absolute top-2 left-1/2 -translate-x-1/2"></div>
+        <h3 id="modalTitle" class="text-base font-bold text-milk-text pt-1">標題</h3>
+        <button onclick="app.closeModal()" class="w-8 h-8 rounded-full bg-milk-bg flex items-center justify-center text-milk-sub active:scale-95">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto space-y-4 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- 自訂確認對話框（取代 confirm/alert） -->
+  <div id="dialogRoot" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-milk-text/50 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-milk-border space-y-4">
+      <div class="flex items-center gap-3">
+        <div id="dialogIconWrap" class="w-10 h-10 rounded-2xl bg-milk-warnBg text-milk-warn flex items-center justify-center shrink-0">
+          <i data-lucide="alert-circle" class="w-5 h-5"></i>
+        </div>
+        <h4 id="dialogTitle" class="text-base font-bold text-milk-text">確認操作</h4>
+      </div>
+      <p id="dialogMessage" class="text-sm text-milk-sub leading-relaxed"></p>
+      <div id="dialogActions" class="flex gap-2.5 pt-2"></div>
+    </div>
+  </div>
+
+  <!-- Toast 訊息提示 -->
+  <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * Car Care Manager - 模組化架構（單檔完整實作版）
+     * 包含：
+     * 1. DBService (IndexedDB 12 張資料表、Blob 附件、版本升級與交易管理)
+     * 2. ReminderEngine (雙重日期/里程耗材計算、保固/保險/稅金提醒)
+     * 3. StatsEngine (即時費用統計、不含/含購車每公里成本、Chart.js 圖表)
+     * 4. BackupService (完整 JSON 含 Base64 附件備份與驗證還原、UTF-8 BOM CSV 匯出)
+     * 5. AppController (UI 狀態、表單驗證、PWA 離線與 Service Worker 動態註冊)
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. 常數與預設資料定義（嚴格遵守不推算未知資料原則）
+    // ----------------------------------------------------------------------------
+    const DB_NAME = 'CarCareManagerDB';
+    const DB_VERSION = 1;
+    const SYSTEM_VERSION = '1.0.0';
+
+    const STORES = [
+      'vehicles',
+      'maintenanceRecords',
+      'maintenanceItems',
+      'consumables',
+      'mileageRecords',
+      'expenseRecords',
+      'insuranceRecords',
+      'warrantyRecords',
+      'taxRecords',
+      'attachments',
+      'reminders',
+      'appSettings'
+    ];
+
+    const MAINTENANCE_TYPES = [
+      '定期保養', '引擎維修', '變速箱維修', '底盤維修', '電系維修',
+      '冷氣維修', '煞車系統', '輪胎更換', '電瓶更換', '事故維修', '其他'
+    ];
+
+    const EXPENSE_TYPES = [
+      '定期保養', '維修費用', '零件費用', '汽油費', '強制險', '任意險',
+      '牌照稅', '汽燃費', '停車費', '洗車費', '過路費', '其他'
+    ];
+
+    const PAYMENT_METHODS = ['現金', '信用卡', '行動支付', '轉帳', '其他'];
+
+    const INSURANCE_TYPES = ['強制險', '第三人責任險', '車體險', '竊盜險', '其他附加險'];
+
+    // 15 項預設耗材（週期標記為建議值，最後更換日期/里程留白，絕不自行推測）
+    const DEFAULT_CONSUMABLES_TEMPLATE = [
+      { name: '引擎機油', months: 6, km: 5000, note: '建議每 5,000 km 或 6 個月檢查更換（參考建議值）' },
+      { name: '機油濾芯', months: 6, km: 5000, note: '建議隨引擎機油一併更換（參考建議值）' },
+      { name: '空氣濾芯', months: 12, km: 15000, note: '視行車環境灰塵狀況調整（參考建議值）' },
+      { name: '冷氣濾網', months: 6, km: 10000, note: '建議每半年或 10,000 km 更換（參考建議值）' },
+      { name: '變速箱油', months: 24, km: 40000, note: 'CVT/自排變速箱油建議定期檢查更換（參考建議值）' },
+      { name: '煞車油', months: 24, km: 40000, note: '煞車油具吸濕性，建議每 2 年更換（參考建議值）' },
+      { name: '冷卻液', months: 24, km: 40000, note: '水箱精濃度與液面定期檢查（參考建議值）' },
+      { name: '火星塞', months: 36, km: 60000, note: '依銥合金或一般材質調整週期（參考建議值）' },
+      { name: '電瓶', months: 24, km: 40000, note: '建議定期測量冷啟動電流與電壓（參考建議值）' },
+      { name: '輪胎', months: 36, km: 40000, note: '依胎紋深度（1.6mm 安全線）與年份評估（參考建議值）' },
+      { name: '煞車皮', months: 24, km: 35000, note: '每次保養建議檢查來令片厚度（參考建議值）' },
+      { name: '煞車碟盤', months: 48, km: 80000, note: '視吃溝與厚度磨耗狀況更換（參考建議值）' },
+      { name: '雨刷', months: 12, km: 15000, note: '刷拭出現水痕或跳動時更換（參考建議值）' },
+      { name: '引擎皮帶', months: 36, km: 60000, note: '檢查皮帶是否龜裂或異音（參考建議值）' },
+      { name: '避震器', months: 60, km: 80000, note: '視漏油或阻尼衰退狀況更換（參考建議值）' }
+    ];
+
+    // ----------------------------------------------------------------------------
+    // 工具函式庫
+    // ----------------------------------------------------------------------------
+    const Utils = {
+      uid(prefix = 'id') {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      },
+      todayStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      },
+      formatDate(dateStr, format = 'YYYY/MM/DD') {
+        if (!dateStr) return '未設定';
+        const clean = dateStr.replace(/\//g, '-');
+        const parts = clean.split('-');
+        if (parts.length !== 3) return dateStr;
+        if (format === 'YYYY-MM-DD') return `${parts[0]}-${parts[1]}-${parts[2]}`;
+        return `${parts[0]}/${parts[1]}/${parts[2]}`;
+      },
+      addMonths(dateStr, months) {
+        if (!dateStr || !Number.isFinite(Number(months)) || Number(months) <= 0) return '';
+        const parts = dateStr.replace(/\//g, '-').split('-').map(Number);
+        if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return '';
+        const [year, month, day] = parts;
+        const firstOfTarget = new Date(year, month - 1 + Number(months), 1);
+        const targetYear = firstOfTarget.getFullYear();
+        const targetMonth = firstOfTarget.getMonth();
+        const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+        const safeDay = Math.min(day, lastDay);
+        return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+      },
+      diffDays(targetDateStr, baseDateStr = Utils.todayStr()) {
+        if (!targetDateStr) return null;
+        const t = new Date(targetDateStr.replace(/\//g, '-') + 'T00:00:00');
+        const b = new Date(baseDateStr.replace(/\//g, '-') + 'T00:00:00');
+        if (isNaN(t.getTime()) || isNaN(b.getTime())) return null;
+        return Math.round((t - b) / (1000 * 60 * 60 * 24));
+      },
+      formatMoney(num, currency = 'NT$') {
+        const val = Number(num) || 0;
+        return `${currency} ${val.toLocaleString('zh-TW')}`;
+      },
+      formatKm(num) {
+        if (num === null || num === undefined || num === '') return '未設定';
+        return `${Number(num).toLocaleString('zh-TW')} km`;
+      },
+      escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      },
+      blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      },
+      base64ToBlob(dataUrl) {
+        const arr = dataUrl.split(',');
+        const mimeMatch = arr[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n);
+        }
+        return new Blob([u8arr], { type: mime });
+      },
+      // 壓縮圖片以節省 iOS IndexedDB 空間並維持清晰度
+      compressImage(file, maxWidth = 1280, quality = 0.78) {
+        return new Promise((resolve) => {
+          if (!file.type.startsWith('image/')) {
+            resolve(file);
+            return;
+          }
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            let { width, height } = img;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob((blob) => {
+              resolve(blob || file);
+            }, 'image/jpeg', quality);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(file);
+          };
+          img.src = url;
+        });
+      }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 2. DatabaseService (IndexedDB 完整封裝)
+    // ----------------------------------------------------------------------------
+    class DatabaseService {
+      constructor() {
+        this.db = null;
+      }
+
+      async open() {
+        if (this.db) return this.db;
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            STORES.forEach((storeName) => {
+              if (!db.objectStoreNames.contains(storeName)) {
+                const store = db.createObjectStore(storeName, { keyPath: 'id' });
+                if (storeName !== 'vehicles' && storeName !== 'appSettings') {
+                  store.createIndex('vehicleId', 'vehicleId', { unique: false });
+                }
+                if (storeName === 'maintenanceItems') {
+                  store.createIndex('maintenanceId', 'maintenanceId', { unique: false });
+                }
+                if (storeName === 'attachments') {
+                  store.createIndex('parentId', 'parentId', { unique: false });
+                }
+              }
+            });
+          };
+
+          request.onsuccess = (event) => {
+            this.db = event.target.result;
+            resolve(this.db);
+          };
+
+          request.onerror = (event) => {
+            reject(new Error('無法開啟本機資料庫：' + (event.target.error?.message || '未知錯誤')));
+          };
+        });
+      }
+
+      async getAll(storeName) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const store = tx.objectStore(storeName);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async getByVehicle(storeName, vehicleId) {
+        const all = await this.getAll(storeName);
+        return all.filter(item => item.vehicleId === vehicleId);
+      }
+
+      async get(storeName, id) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const store = tx.objectStore(storeName);
+          const req = store.get(id);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async put(storeName, data) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.put(data);
+          req.onsuccess = () => resolve(data);
+          req.onerror = () => reject(new Error('資料儲存失敗（可能是空間不足）：' + (req.error?.message || '')));
+        });
+      }
+
+      async delete(storeName, id) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.delete(id);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async clearStore(storeName) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          const req = store.clear();
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      // 首次啟動初始化預設車輛、保固與 15 項耗材
+      async seedInitialDataIfNeeded() {
+        const vehicles = await this.getAll('vehicles');
+        let settings = await this.get('appSettings', 'global');
+
+        if (!settings) {
+          settings = {
+            id: 'global',
+            activeVehicleId: 'veh_livina_2017',
+            currency: 'NT$',
+            dateFormat: 'YYYY/MM/DD',
+            remindKmThreshold: 500,
+            remindDaysThreshold: 30,
+            themeAccent: 'milk'
+          };
+          await this.put('appSettings', settings);
+        }
+
+        if (vehicles.length === 0) {
+          const defaultVehicle = {
+            id: 'veh_livina_2017',
+            brand: 'Nissan',
+            model: 'Livina',
+            year: 2017,
+            trim: '豪華版',
+            displacement: '1.6L',
+            fuelType: '汽油',
+            transmission: '自排',
+            plateNumber: '', // 待使用者設定
+            purchaseDate: '2026-11-29',
+            purchasePrice: 180000,
+            purchaseMileage: 93000,
+            currentMileage: 93000,
+            designatedShop: '', // 待使用者填寫
+            createdAt: new Date().toISOString()
+          };
+          await this.put('vehicles', defaultVehicle);
+
+          // 預設保固資訊（起訖日期不自行推測，保留空白待合約確認）
+          const defaultWarranty = {
+            id: 'war_livina_initial',
+            vehicleId: 'veh_livina_2017',
+            name: '購車五大機能保固',
+            provider: '依保固合約',
+            startDate: '', // 依實際保固合約確認
+            endDate: '',   // 依實際保固合約確認
+            startMileage: 93000,
+            mileageLimit: 50000, // 保固里程 50,000 km
+            durationYears: 2,
+            coveredItems: ['引擎', '變速箱', '方向機', '啟動馬達', '發電機'],
+            designatedShop: '',
+            note: '保固期限 2 年或 50,000 km，起訖日期請依實際保固合約確認後填寫。'
+          };
+          await this.put('warrantyRecords', defaultWarranty);
+
+          // 預設 15 項耗材（僅填入建議週期，不假設上次更換日期）
+          for (let i = 0; i < DEFAULT_CONSUMABLES_TEMPLATE.length; i++) {
+            const tpl = DEFAULT_CONSUMABLES_TEMPLATE[i];
+            await this.put('consumables', {
+              id: `con_init_${i + 1}`,
+              vehicleId: 'veh_livina_2017',
+              name: tpl.name,
+              brand: '',
+              partModel: '',
+              spec: '',
+              lastReplacedDate: '',
+              lastReplacedMileage: null,
+              cycleMonths: tpl.months,
+              cycleKm: tpl.km,
+              nextDueDate: '',
+              nextDueMileage: null,
+              lastCost: null,
+              note: tpl.note,
+              isSuggestedCycle: true
+            });
+          }
+        }
+        return settings;
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. ReminderEngine (雙重提醒與車輛健康狀態計算引擎)
+    // ----------------------------------------------------------------------------
+    const ReminderEngine = {
+      /**
+       * 計算單一耗材狀態
+       */
+      evaluateConsumable(c, currentMileage, settings) {
+        const kmThreshold = Number(settings.remindKmThreshold) || 500;
+        const daysThreshold = Number(settings.remindDaysThreshold) || 30;
+
+        let remKm = null;
+        let remDays = null;
+        let kmStatus = 'normal';
+        let dateStatus = 'normal';
+
+        if (c.nextDueMileage !== null && c.nextDueMileage !== '' && !isNaN(Number(c.nextDueMileage))) {
+          remKm = Number(c.nextDueMileage) - Number(currentMileage);
+          if (remKm <= 0) kmStatus = 'overdue';
+          else if (remKm <= kmThreshold) kmStatus = 'upcoming';
+        }
+
+        if (c.nextDueDate) {
+          remDays = Utils.diffDays(c.nextDueDate);
+          if (remDays !== null) {
+            if (remDays <= 0) dateStatus = 'overdue';
+            else if (remDays <= daysThreshold) dateStatus = 'upcoming';
+          }
+        }
+
+        let status = 'normal';
+        if (kmStatus === 'overdue' || dateStatus === 'overdue') {
+          status = 'overdue';
+        } else if (kmStatus === 'upcoming' || dateStatus === 'upcoming') {
+          status = 'upcoming';
+        } else if (!c.lastReplacedDate && (c.lastReplacedMileage === null || c.lastReplacedMileage === '')) {
+          status = 'unconfigured';
+        }
+
+        return { status, remKm, remDays, kmStatus, dateStatus };
+      },
+
+      /**
+       * 整合所有提醒（耗材、保固、保險、稅金）
+       */
+      computeAllReminders(state) {
+        const { vehicle, consumables, warranties, insurances, taxes, reminderStates, settings } = state;
+        const currentMileage = Number(vehicle.currentMileage) || 0;
+        const daysThreshold = Number(settings.remindDaysThreshold) || 30;
+        const kmThreshold = Number(settings.remindKmThreshold) || 500;
+        const list = [];
+
+        // 1. 耗材雙重提醒
+        consumables.forEach((c) => {
+          const evalRes = this.evaluateConsumable(c, currentMileage, settings);
+          if (evalRes.status === 'overdue' || evalRes.status === 'upcoming') {
+            const stateRecord = reminderStates.find(r => r.sourceId === c.id);
+            if (stateRecord?.status === 'ignored') return;
+            if (stateRecord?.status === 'snoozed' && stateRecord.snoozeUntil && Utils.diffDays(stateRecord.snoozeUntil) > 0) {
+              return;
+            }
+
+            const reasons = [];
+            if (evalRes.remKm !== null) {
+              reasons.push(evalRes.remKm <= 0 ? `已超過里程 ${Math.abs(evalRes.remKm).toLocaleString()} km` : `剩餘 ${evalRes.remKm.toLocaleString()} km`);
+            }
+            if (evalRes.remDays !== null) {
+              reasons.push(evalRes.remDays <= 0 ? `已逾期 ${Math.abs(evalRes.remDays)} 天` : `剩餘 ${evalRes.remDays} 天`);
+            }
+
+            list.push({
+              id: `rem_${c.id}`,
+              sourceId: c.id,
+              category: 'consumable',
+              typeLabel: evalRes.kmStatus !== 'normal' ? '里程/週期提醒' : '日期提醒',
+              title: `${c.name} 更換提醒`,
+              subtitle: reasons.join(' ｜ '),
+              status: evalRes.status, // overdue | upcoming
+              dueDate: c.nextDueDate || '',
+              dueMileage: c.nextDueMileage,
+              raw: c
+            });
+          }
+        });
+
+        // 2. 保固提醒（日期與里程任一到期為準）
+        warranties.forEach((w) => {
+          const stateRecord = reminderStates.find(r => r.sourceId === w.id);
+          if (stateRecord?.status === 'ignored') return;
+          if (stateRecord?.status === 'snoozed' && stateRecord.snoozeUntil && Utils.diffDays(stateRecord.snoozeUntil) > 0) return;
+
+          const remDays = w.endDate ? Utils.diffDays(w.endDate) : null;
+          const endKm = (w.startMileage !== null && w.mileageLimit) ? Number(w.startMileage) + Number(w.mileageLimit) : null;
+          const remKm = endKm !== null ? endKm - currentMileage : null;
+
+          // 若日期未確認，產生「需要檢查」提示
+          if (!w.startDate || !w.endDate) {
+            list.push({
+              id: `rem_${w.id}_check`,
+              sourceId: w.id,
+              category: 'warranty_check',
+              typeLabel: '保固確認',
+              title: `${w.name} 日期待確認`,
+              subtitle: '請依實際保固合約設定起訖日期',
+              status: 'check',
+              raw: w
+            });
+            return;
+          }
+
+          let status = 'normal';
+          if ((remDays !== null && remDays <= 0) || (remKm !== null && remKm <= 0)) status = 'overdue';
+          else if ((remDays !== null && remDays <= daysThreshold) || (remKm !== null && remKm <= kmThreshold)) status = 'upcoming';
+
+          if (status !== 'normal') {
+            const parts = [];
+            if (remDays !== null) parts.push(remDays <= 0 ? '保固期限已過' : `剩餘 ${remDays} 天`);
+            if (remKm !== null) parts.push(remKm <= 0 ? '保固里程已滿' : `剩餘 ${remKm.toLocaleString()} km`);
+            list.push({
+              id: `rem_${w.id}`,
+              sourceId: w.id,
+              category: 'warranty',
+              typeLabel: '保固提醒',
+              title: `${w.name} 到期提醒`,
+              subtitle: parts.join(' ｜ '),
+              status,
+              raw: w
+            });
+          }
+        });
+
+        // 3. 保險提醒
+        insurances.forEach((ins) => {
+          if (!ins.endDate) return;
+          const stateRecord = reminderStates.find(r => r.sourceId === ins.id);
+          if (stateRecord?.status === 'ignored') return;
+          if (stateRecord?.status === 'snoozed' && stateRecord.snoozeUntil && Utils.diffDays(stateRecord.snoozeUntil) > 0) return;
+          const remDays = Utils.diffDays(ins.endDate);
+          if (remDays !== null && remDays <= daysThreshold) {
+            list.push({
+              id: `rem_${ins.id}`,
+              sourceId: ins.id,
+              category: 'insurance',
+              typeLabel: '保險提醒',
+              title: `${ins.policyType || ins.policyName} (${ins.company})`,
+              subtitle: remDays <= 0 ? `已過期 ${Math.abs(remDays)} 天` : `距到期還有 ${remDays} 天 (${Utils.formatDate(ins.endDate, settings.dateFormat)})`,
+              status: remDays <= 0 ? 'overdue' : 'upcoming',
+              raw: ins
+            });
+          }
+        });
+
+        // 4. 稅金提醒：依稅別年度月份估算期限，已逾期狀態仍優先顯示
+        taxes.forEach((t) => {
+          if (t.status === '已繳納') return;
+          const stateRecord = reminderStates.find(r => r.sourceId === t.id);
+          if (stateRecord?.status === 'ignored') return;
+          if (stateRecord?.status === 'snoozed' && stateRecord.snoozeUntil && Utils.diffDays(stateRecord.snoozeUntil) > 0) return;
+          const taxMonth = String((t.taxType || '').includes('牌照') ? 4 : 7).padStart(2, '0');
+          const taxDay = (t.taxType || '').includes('牌照') ? '30' : '31';
+          const dueDate = `${t.year}-${taxMonth}-${taxDay}`;
+          const remDays = Utils.diffDays(dueDate);
+          const status = t.status === '已逾期' || (remDays !== null && remDays <= 0) ? 'overdue' : 'upcoming';
+          if (status !== 'overdue' && (remDays === null || remDays > daysThreshold)) return;
+          list.push({
+            id: `rem_${t.id}`,
+            sourceId: t.id,
+            category: 'tax',
+            typeLabel: '稅金提醒',
+            title: `${t.year} 年 ${t.taxType}`,
+            subtitle: status === 'overdue'
+              ? `已逾期或標記逾期 ｜ 金額：${Utils.formatMoney(t.amount, settings.currency)}`
+              : `距繳納期限還有 ${remDays} 天（${Utils.formatDate(dueDate, settings.dateFormat)}）｜ 金額：${Utils.formatMoney(t.amount, settings.currency)}`,
+            status,
+            dueDate,
+            raw: t
+          });
+        });
+
+        // 排序：已逾期 > 即將到期 > 需要檢查
+        const priority = { overdue: 1, upcoming: 2, check: 3 };
+        list.sort((a, b) => (priority[a.status] || 9) - (priority[b.status] || 9));
+        return list;
+      },
+
+      /**
+       * 車輛健康狀態計算（嚴格依實際資料計算，絕不產生假分數）
+       */
+      computeHealthStatus(reminders) {
+        if (reminders.some(r => r.status === 'overdue')) {
+          return {
+            code: 'overdue',
+            label: '已逾期',
+            desc: '有項目已超過設定保養或到期期限，請儘速處理。',
+            badgeClass: 'bg-milk-dangerBg text-milk-danger border-milk-danger/30',
+            icon: 'alert-octagon'
+          };
+        }
+        if (reminders.some(r => r.status === 'upcoming')) {
+          return {
+            code: 'upcoming',
+            label: '即將保養',
+            desc: '部分耗材或合約即將達到門檻，建議提前安排。',
+            badgeClass: 'bg-milk-warnBg text-milk-warn border-milk-warn/30',
+            icon: 'clock'
+          };
+        }
+        if (reminders.some(r => r.status === 'check')) {
+          return {
+            code: 'check',
+            label: '需要檢查',
+            desc: '有重要合約或設定項目尚待確認。',
+            badgeClass: 'bg-milk-light/60 text-milk-dark border-milk-primary/30',
+            icon: 'help-circle'
+          };
+        }
+        return {
+          code: 'normal',
+          label: '正常',
+          desc: '目前沒有到期或逾期提醒，車況紀錄正常。',
+          badgeClass: 'bg-milk-successBg text-milk-success border-milk-success/30',
+          icon: 'check-circle-2'
+        };
+      }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 4. StatsEngine (費用統計、防重複計算與每公里持有成本引擎)
+    // ----------------------------------------------------------------------------
+    const StatsEngine = {
+      /**
+       * 彙整所有不重複的支出明細
+       * 原則：保養紀錄與獨立費用紀錄分開儲存，獨立費用若有關聯 maintenanceId 則不重複計算
+       */
+      getUnifiedExpenses(state) {
+        const { maintenanceRecords, expenseRecords } = state;
+        const unified = [];
+
+        // 1. 來自保養維修紀錄的費用
+        maintenanceRecords.forEach((m) => {
+          const isRepair = m.type !== '定期保養';
+          unified.push({
+            id: m.id,
+            source: 'maintenance',
+            date: m.date,
+            category: isRepair ? '維修費用' : '定期保養',
+            subType: m.type,
+            amount: Number(m.totalAmount) || 0,
+            mileage: m.mileage,
+            vendor: m.vendor || '',
+            note: m.note || ''
+          });
+        });
+
+        // 2. 來自獨立費用紀錄（排除已由保養紀錄關聯產生的項目）
+        expenseRecords.forEach((e) => {
+          if (e.linkedMaintenanceId) return;
+          unified.push({
+            id: e.id,
+            source: 'expense',
+            date: e.date,
+            category: e.type,
+            subType: e.type,
+            amount: Number(e.amount) || 0,
+            mileage: e.mileage,
+            vendor: e.vendor || '',
+            note: e.note || ''
+          });
+        });
+
+        return unified.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      },
+
+      computeSummary(state) {
+        const { vehicle } = state;
+        const unified = this.getUnifiedExpenses(state);
+        const currentYear = String(new Date().getFullYear());
+
+        let totalMaintenance = 0; // 定期保養
+        let totalRepair = 0;      // 維修費用
+        let totalFuel = 0;        // 汽油費
+        let totalInsurance = 0;   // 強制險 + 任意險
+        let totalTax = 0;         // 牌照稅 + 汽燃費
+        let totalOther = 0;       // 零件(獨立)/停車/洗車/過路/其他
+        let currentYearTotal = 0;
+
+        unified.forEach((item) => {
+          const amt = Number(item.amount) || 0;
+          if (item.date && item.date.startsWith(currentYear)) {
+            currentYearTotal += amt;
+          }
+
+          if (item.category === '定期保養') totalMaintenance += amt;
+          else if (item.category === '維修費用') totalRepair += amt;
+          else if (item.category === '汽油費') totalFuel += amt;
+          else if (item.category === '強制險' || item.category === '任意險') totalInsurance += amt;
+          else if (item.category === '牌照稅' || item.category === '汽燃費') totalTax += amt;
+          else totalOther += amt;
+        });
+
+        const totalOperatingCost = totalMaintenance + totalRepair + totalFuel + totalInsurance + totalTax + totalOther;
+        const purchasePrice = Number(vehicle.purchasePrice) || 0;
+        const totalOwnershipCost = totalOperatingCost + purchasePrice;
+
+        const drivenKm = Math.max(0, (Number(vehicle.currentMileage) || 0) - (Number(vehicle.purchaseMileage) || 0));
+        const operatingCostPerKm = drivenKm > 0 ? (totalOperatingCost / drivenKm) : null;
+        const ownershipCostPerKm = drivenKm > 0 ? (totalOwnershipCost / drivenKm) : null;
+
+        return {
+          unified,
+          totalMaintenance,
+          totalRepair,
+          totalFuel,
+          totalInsurance,
+          totalTax,
+          totalOther,
+          totalOperatingCost,
+          purchasePrice,
+          totalOwnershipCost,
+          currentYearTotal,
+          drivenKm,
+          operatingCostPerKm,
+          ownershipCostPerKm
+        };
+      }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 5. BackupService (JSON 完整含圖備份還原 + Excel 相容 UTF-8 BOM CSV)
+    // ----------------------------------------------------------------------------
+    const BackupService = {
+      async exportFullJSON(db) {
+        const data = {};
+        for (const store of STORES) {
+          const records = await db.getAll(store);
+          if (store === 'attachments') {
+            // 將 Blob 轉換為 Base64 打包
+            const serialized = [];
+            for (const att of records) {
+              const copy = { ...att };
+              if (att.blob instanceof Blob) {
+                copy.base64 = await Utils.blobToBase64(att.blob);
+                delete copy.blob;
+              }
+              serialized.push(copy);
+            }
+            data[store] = serialized;
+          } else {
+            data[store] = records;
+          }
+        }
+
+        const payload = {
+          appName: 'Car Care Manager',
+          backupVersion: '1.0',
+          systemVersion: SYSTEM_VERSION,
+          schemaVersion: DB_VERSION,
+          backupDate: new Date().toISOString(),
+          data
+        };
+
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `CarCareManager_Backup_${Utils.todayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        return payload;
+      },
+
+      validateBackupJSON(rawText) {
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (e) {
+          throw new Error('JSON 格式錯誤，無法解析檔案內容。');
+        }
+        if (!parsed || parsed.appName !== 'Car Care Manager' || !parsed.data) {
+          throw new Error('無效的 Car Care Manager 備份檔案格式。');
+        }
+        if (!Array.isArray(parsed.data.vehicles) || parsed.data.vehicles.length === 0) {
+          throw new Error('備份檔缺少必要的車輛基本資料。');
+        }
+
+        const counts = {
+          vehicles: parsed.data.vehicles?.length || 0,
+          maintenanceRecords: parsed.data.maintenanceRecords?.length || 0,
+          consumables: parsed.data.consumables?.length || 0,
+          expenseRecords: parsed.data.expenseRecords?.length || 0,
+          mileageRecords: parsed.data.mileageRecords?.length || 0,
+          attachments: parsed.data.attachments?.length || 0
+        };
+        const approxSizeKB = Math.round(rawText.length / 1024);
+        return { parsed, counts, approxSizeKB };
+      },
+
+      async restoreFromValidated(db, parsed) {
+        const nativeDb = await db.open();
+        return new Promise((resolve, reject) => {
+          const tx = nativeDb.transaction(STORES, 'readwrite');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error || new Error('備份還原失敗'));
+          tx.onabort = () => reject(tx.error || new Error('備份還原已中止，原資料未完成變更'));
+          try {
+            for (const storeName of STORES) {
+              const store = tx.objectStore(storeName);
+              store.clear();
+              const list = parsed.data[storeName] || [];
+              for (const item of list) {
+                if (storeName === 'attachments' && item.base64) {
+                  const copy = { ...item, blob: Utils.base64ToBlob(item.base64) };
+                  delete copy.base64;
+                  store.put(copy);
+                } else {
+                  store.put(item);
+                }
+              }
+            }
+          } catch (err) {
+            try { tx.abort(); } catch (_) {}
+            reject(err);
+          }
+        });
+      },
+
+      downloadCSV(filename, headers, rows) {
+        const escapeCell = (val) => {
+          const s = val === null || val === undefined ? '' : String(val);
+          if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+            return `"${s.replace(/"/g, '""')}"`;
+          }
+          return s;
+        };
+        const csvContent = [
+          headers.map(escapeCell).join(','),
+          ...rows.map(r => r.map(escapeCell).join(','))
+        ].join('\r\n');
+
+        // 加入 UTF-8 BOM (\uFEFF) 確保 Excel 開啟中文不亂碼
+        const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 6. Main Application Controller (單一狀態源與完整 UI 互動)
+    // ----------------------------------------------------------------------------
+    class CarCareApp {
+      constructor() {
+        this.db = new DatabaseService();
+        this.currentTab = 'dashboard';
+        this.charts = {};
+        this.state = {
+          settings: null,
+          vehicles: [],
+          vehicle: null,
+          maintenanceRecords: [],
+          maintenanceItems: [],
+          consumables: [],
+          mileageRecords: [],
+          expenseRecords: [],
+          insuranceRecords: [],
+          warrantyRecords: [],
+          taxRecords: [],
+          attachments: [],
+          reminderStates: []
+        };
+
+        // 篩選與搜尋暫存狀態
+        this.filters = {
+          maintSearch: '',
+          maintType: 'ALL',
+          maintYear: 'ALL',
+          maintSort: 'date_desc',
+          consStatus: 'ALL',
+          expType: 'ALL',
+          expYear: 'ALL',
+          timelineType: 'ALL',
+          timelineYear: 'ALL',
+          timelineSearch: ''
+        };
+      }
+
+      async init() {
+        try {
+          await this.db.open();
+          await this.db.seedInitialDataIfNeeded();
+          await this.reloadAllData();
+          this.checkBackupBanner();
+          this.registerInlinePWA();
+          this.render();
+        } catch (err) {
+          console.error(err);
+          document.getElementById('mainContainer').innerHTML = `
+            <div class="bg-milk-dangerBg border border-milk-danger/40 rounded-3xl p-6 text-center space-y-3">
+              <h2 class="text-base font-bold text-milk-danger">本機資料庫初始化失敗</h2>
+              <p class="text-xs text-milk-text">${Utils.escapeHtml(err.message)}</p>
+              <p class="text-xs text-milk-sub">請確認瀏覽器未開啟無痕模式或封鎖儲存空間。</p>
+            </div>
+          `;
+        }
+      }
+
+      async removeLegacySyncedExpenses(vehicleId, matcher) {
+        const expenses = await this.db.getByVehicle('expenseRecords', vehicleId);
+        for (const expense of expenses) {
+          // 舊版同步支出沒有來源欄位，只清除符合系統自動產生格式的紀錄
+          if (!expense.syncSourceType && matcher(expense)) {
+            await this.db.delete('expenseRecords', expense.id);
+          }
+        }
+      }
+
+      async recalculateConsumables(vehicleId, consumableIds = []) {
+        const ids = [...new Set((consumableIds || []).filter(Boolean))];
+        if (!ids.length) return;
+        const [consumables, items, records] = await Promise.all([
+          this.db.getByVehicle('consumables', vehicleId),
+          this.db.getByVehicle('maintenanceItems', vehicleId),
+          this.db.getByVehicle('maintenanceRecords', vehicleId)
+        ]);
+        const recordMap = new Map(records.map(r => [r.id, r]));
+        for (const con of consumables.filter(c => ids.includes(c.id))) {
+          const latest = items
+            .filter(it => it.consumableId === con.id)
+            .map(it => ({ item: it, record: recordMap.get(it.maintenanceId) }))
+            .filter(x => x.record)
+            .sort((a, b) => (b.record.date || '').localeCompare(a.record.date || '') ||
+              (Number(b.record.mileage) || 0) - (Number(a.record.mileage) || 0))[0];
+          if (latest) {
+            const { item, record } = latest;
+            con.lastReplacedDate = record.date || '';
+            con.lastReplacedMileage = Number(record.mileage) || null;
+            con.brand = item.brand || '';
+            con.partModel = item.partModel || '';
+            con.lastCost = Number(item.subtotal) || 0;
+            con.nextDueDate = con.cycleMonths ? Utils.addMonths(record.date, con.cycleMonths) : '';
+            con.nextDueMileage = con.cycleKm ? Number(record.mileage) + Number(con.cycleKm) : null;
+          } else {
+            con.lastReplacedDate = '';
+            con.lastReplacedMileage = null;
+            con.brand = '';
+            con.partModel = '';
+            con.lastCost = null;
+            con.nextDueDate = '';
+            con.nextDueMileage = null;
+          }
+          await this.db.put('consumables', con);
+        }
+      }
+
+      async recalculateVehicleMileage(vehicleId) {
+        const vehicle = await this.db.get('vehicles', vehicleId);
+        if (!vehicle) return;
+        const [mileageRecords, maintenanceRecords, expenseRecords] = await Promise.all([
+          this.db.getByVehicle('mileageRecords', vehicleId),
+          this.db.getByVehicle('maintenanceRecords', vehicleId),
+          this.db.getByVehicle('expenseRecords', vehicleId)
+        ]);
+        const candidates = [
+          Number(vehicle.purchaseMileage) || 0,
+          ...mileageRecords.map(r => Number(r.mileage) || 0),
+          ...maintenanceRecords.map(r => Number(r.mileage) || 0),
+          ...expenseRecords.map(r => Number(r.mileage) || 0)
+        ];
+        vehicle.currentMileage = Math.max(...candidates);
+        await this.db.put('vehicles', vehicle);
+        if (this.state.vehicle?.id === vehicleId) this.state.vehicle = vehicle;
+      }
+
+      async reloadAllData() {
+        const settings = await this.db.get('appSettings', 'global');
+        const vehicles = await this.db.getAll('vehicles');
+        let activeVehicle = vehicles.find(v => v.id === settings.activeVehicleId) || vehicles[0];
+
+        if (!activeVehicle) {
+          await this.db.seedInitialDataIfNeeded();
+          return this.reloadAllData();
+        }
+
+        const vid = activeVehicle.id;
+        this.state.settings = settings;
+        this.state.vehicles = vehicles;
+        this.state.vehicle = activeVehicle;
+        this.state.maintenanceRecords = await this.db.getByVehicle('maintenanceRecords', vid);
+        this.state.maintenanceItems = await this.db.getByVehicle('maintenanceItems', vid);
+        this.state.consumables = await this.db.getByVehicle('consumables', vid);
+        this.state.mileageRecords = await this.db.getByVehicle('mileageRecords', vid);
+        this.state.expenseRecords = await this.db.getByVehicle('expenseRecords', vid);
+        this.state.insuranceRecords = await this.db.getByVehicle('insuranceRecords', vid);
+        this.state.warrantyRecords = await this.db.getByVehicle('warrantyRecords', vid);
+        this.state.taxRecords = await this.db.getByVehicle('taxRecords', vid);
+        this.state.attachments = await this.db.getByVehicle('attachments', vid);
+        this.state.reminderStates = await this.db.getByVehicle('reminders', vid);
+
+        this.updateHeaderUI();
+      }
+
+      updateHeaderUI() {
+        const v = this.state.vehicle;
+        document.getElementById('headerVehicleSubtitle').textContent = `${v.year} ${v.brand} ${v.model}`;
+        document.getElementById('headerPlateText').textContent = v.plateNumber ? v.plateNumber : `${v.model}`;
+
+        const reminders = ReminderEngine.computeAllReminders({
+          ...this.state,
+          warranties: this.state.warrantyRecords,
+          insurances: this.state.insuranceRecords,
+          taxes: this.state.taxRecords
+        });
+
+        const badge = document.getElementById('headerAlertBadge');
+        if (reminders.length > 0) {
+          badge.textContent = reminders.length;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      checkBackupBanner() {
+        const dismissed = localStorage.getItem('ccm_backup_banner_dismissed');
+        if (!dismissed) {
+          document.getElementById('backupWarningBanner').classList.remove('hidden');
+        }
+      }
+
+      dismissBackupBanner() {
+        localStorage.setItem('ccm_backup_banner_dismissed', '1');
+        document.getElementById('backupWarningBanner').classList.add('hidden');
+      }
+
+      // 註冊 Service Worker。需透過 HTTPS 或 localhost 開啟（GitHub Pages 支援）。
+      registerInlinePWA() {
+        if (!('serviceWorker' in navigator)) return;
+        if (!/^https?:$/.test(location.protocol)) return;
+        navigator.serviceWorker.register('./service-worker.js')
+          .then(reg => console.info('Car Care offline worker ready:', reg.scope))
+          .catch(err => console.warn('Service Worker 註冊失敗：', err));
+      }
+
+      // --------------------------------------------------------------------------
+      // 導覽與畫面控制
+      // --------------------------------------------------------------------------
+      navigate(tab) {
+        this.currentTab = tab;
+        const primaryTabs = ['dashboard', 'maintenance', 'consumables', 'expenses'];
+        const activeNav = primaryTabs.includes(tab) ? tab : 'more';
+
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const isMatch = btn.dataset.nav === activeNav;
+          btn.classList.toggle('text-milk-dark', isMatch);
+          btn.classList.toggle('font-semibold', isMatch);
+          btn.classList.toggle('text-milk-sub', !isMatch);
+        });
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.render();
+      }
+
+      render() {
+        const container = document.getElementById('mainContainer');
+        Object.values(this.charts).forEach(ch => ch?.destroy());
+        this.charts = {};
+
+        switch (this.currentTab) {
+          case 'dashboard':
+            container.innerHTML = this.renderDashboard();
+            break;
+          case 'maintenance':
+            container.innerHTML = this.renderMaintenancePage();
+            break;
+          case 'consumables':
+            container.innerHTML = this.renderConsumablesPage();
+            break;
+          case 'expenses':
+            container.innerHTML = this.renderExpensesPage();
+            this.initExpenseCharts();
+            break;
+          case 'reminders':
+            container.innerHTML = this.renderRemindersPage();
+            break;
+          case 'mileage':
+            container.innerHTML = this.renderMileagePage();
+            break;
+          case 'timeline':
+            container.innerHTML = this.renderTimelinePage();
+            break;
+          case 'warranty_ins_tax':
+            container.innerHTML = this.renderWarrantyInsTaxPage();
+            break;
+          case 'backup_settings':
+            container.innerHTML = this.renderBackupSettingsPage();
+            break;
+          case 'more':
+          default:
+            container.innerHTML = this.renderMoreMenu();
+            break;
+        }
+
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // UI 彈窗、確認視窗與 Toast 工具
+      // --------------------------------------------------------------------------
+      toast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = {
+          success: 'bg-milk-text text-white',
+          warn: 'bg-milk-warn text-white',
+          error: 'bg-milk-danger text-white'
+        };
+        el.className = `${colors[type] || colors.success} px-4 py-2.5 rounded-2xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-[-8px]`;
+        el.innerHTML = `<span>${Utils.escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        requestAnimationFrame(() => {
+          el.classList.remove('opacity-0', 'translate-y-[-8px]');
+        });
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      openModal(title, bodyHtml) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalBody').innerHTML = bodyHtml;
+        const root = document.getElementById('modalRoot');
+        const backdrop = document.getElementById('modalBackdrop');
+        const sheet = document.getElementById('modalSheet');
+        root.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          backdrop.classList.remove('opacity-0');
+          sheet.classList.remove('translate-y-full');
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+
+      closeModal() {
+        const root = document.getElementById('modalRoot');
+        const backdrop = document.getElementById('modalBackdrop');
+        const sheet = document.getElementById('modalSheet');
+        backdrop.classList.add('opacity-0');
+        sheet.classList.add('translate-y-full');
+        setTimeout(() => {
+          root.classList.add('hidden');
+          document.getElementById('modalBody').innerHTML = '';
+        }, 220);
+      }
+
+      confirmDialog({ title, message, confirmText = '確認', isDanger = false, onConfirm }) {
+        const root = document.getElementById('dialogRoot');
+        document.getElementById('dialogTitle').textContent = title;
+        document.getElementById('dialogMessage').textContent = message;
+        const iconWrap = document.getElementById('dialogIconWrap');
+        iconWrap.className = isDanger
+          ? 'w-10 h-10 rounded-2xl bg-milk-dangerBg text-milk-danger flex items-center justify-center shrink-0'
+          : 'w-10 h-10 rounded-2xl bg-milk-warnBg text-milk-warn flex items-center justify-center shrink-0';
+
+        const actions = document.getElementById('dialogActions');
+        actions.innerHTML = `
+          <button id="dlgCancelBtn" class="flex-1 py-2.5 rounded-xl bg-milk-bg text-milk-text text-sm font-medium active:scale-95">取消</button>
+          <button id="dlgConfirmBtn" class="flex-1 py-2.5 rounded-xl ${isDanger ? 'bg-milk-danger' : 'bg-milk-dark'} text-white text-sm font-medium active:scale-95">${Utils.escapeHtml(confirmText)}</button>
+        `;
+        root.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+
+        document.getElementById('dlgCancelBtn').onclick = () => root.classList.add('hidden');
+        document.getElementById('dlgConfirmBtn').onclick = async () => {
+          root.classList.add('hidden');
+          if (onConfirm) await onConfirm();
+        };
+      }
+
+      // --------------------------------------------------------------------------
+      // 分頁 1：首頁 Dashboard
+      // --------------------------------------------------------------------------
+      renderDashboard() {
+        const { vehicle, settings } = this.state;
+        const reminders = ReminderEngine.computeAllReminders({
+          ...this.state,
+          warranties: this.state.warrantyRecords,
+          insurances: this.state.insuranceRecords,
+          taxes: this.state.taxRecords
+        });
+        const health = ReminderEngine.computeHealthStatus(reminders);
+        const stats = StatsEngine.computeSummary(this.state);
+
+        // 計算使用年限
+        const carAge = Math.max(0, new Date().getFullYear() - Number(vehicle.year));
+        const recentRecords = stats.unified.slice(0, 5);
+
+        return `
+          <!-- 4.1 車輛資訊卡 & 4.5 健康狀態 -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-milk-light/60 text-milk-dark text-xs font-semibold">${vehicle.year} 年式</span>
+                  <span class="text-xs text-milk-sub">${Utils.escapeHtml(vehicle.trim)} · ${Utils.escapeHtml(vehicle.displacement)}</span>
+                </div>
+                <h2 class="text-xl font-bold text-milk-text mt-1.5">${Utils.escapeHtml(vehicle.brand)} ${Utils.escapeHtml(vehicle.model)}</h2>
+                <p class="text-xs text-milk-sub mt-0.5">
+                  車牌：<span class="text-milk-text font-medium">${vehicle.plateNumber ? Utils.escapeHtml(vehicle.plateNumber) : '尚未設定（點擊右上角設定）'}</span>
+                </p>
+              </div>
+
+              <button onclick="app.navigate('reminders')" class="px-3 py-1.5 rounded-2xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 ${health.badgeClass}">
+                <i data-lucide="${health.icon}" class="w-3.5 h-3.5"></i>
+                <span>${health.label}</span>
+              </button>
+            </div>
+
+            <!-- 里程與購入資訊網格 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+              <div class="bg-milk-bg rounded-2xl p-3">
+                <span class="text-[11px] text-milk-sub block">目前里程</span>
+                <span class="text-base font-bold text-milk-dark mt-0.5 block">${Number(vehicle.currentMileage).toLocaleString()} km</span>
+              </div>
+              <div class="bg-milk-bg rounded-2xl p-3">
+                <span class="text-[11px] text-milk-sub block">累積行駛里程</span>
+                <span class="text-base font-bold text-milk-text mt-0.5 block">${stats.drivenKm.toLocaleString()} km</span>
+              </div>
+              <div class="bg-milk-bg rounded-2xl p-3">
+                <span class="text-[11px] text-milk-sub block">購入日期</span>
+                <span class="text-sm font-semibold text-milk-text mt-0.5 block">${Utils.formatDate(vehicle.purchaseDate, settings.dateFormat)}</span>
+              </div>
+              <div class="bg-milk-bg rounded-2xl p-3">
+                <span class="text-[11px] text-milk-sub block">車齡 / 使用年限</span>
+                <span class="text-sm font-semibold text-milk-text mt-0.5 block">${carAge} 年</span>
+              </div>
+            </div>
+
+            <!-- 快速操作列 -->
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <button onclick="app.openMaintenanceModal()" class="py-2.5 px-2 rounded-2xl bg-milk-dark text-white text-xs font-medium flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>記保養維修</span>
+              </button>
+              <button onclick="app.openExpenseModal()" class="py-2.5 px-2 rounded-2xl bg-milk-light text-milk-dark text-xs font-medium flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                <span>記用車支出</span>
+              </button>
+              <button onclick="app.openMileageModal()" class="py-2.5 px-2 rounded-2xl bg-milk-bg border border-milk-border text-milk-text text-xs font-medium flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                <span>更新里程</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 4.2 費用統計卡片 -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text flex items-center gap-2">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-milk-primary"></i>
+                <span>費用統計總覽</span>
+              </h3>
+              <button onclick="app.navigate('expenses')" class="text-xs text-milk-dark font-medium flex items-center gap-0.5">
+                <span>詳細圖表</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            <div class="bg-milk-bg rounded-2xl p-3.5 flex items-center justify-between">
+              <div>
+                <span class="text-xs text-milk-sub">本年度 (${new Date().getFullYear()}) 總支出</span>
+                <p class="text-xl font-bold text-milk-dark mt-0.5">${Utils.formatMoney(stats.currentYearTotal, settings.currency)}</p>
+              </div>
+              <div class="text-right">
+                <span class="text-xs text-milk-sub">累積總用車費</span>
+                <p class="text-sm font-bold text-milk-text mt-0.5">${Utils.formatMoney(stats.totalOperatingCost, settings.currency)}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-2xl border border-milk-border">
+                <span class="text-[11px] text-milk-sub block">累積保養費</span>
+                <span class="text-sm font-bold text-milk-text mt-0.5 block">${Utils.formatMoney(stats.totalMaintenance, settings.currency)}</span>
+              </div>
+              <div class="p-3 rounded-2xl border border-milk-border">
+                <span class="text-[11px] text-milk-sub block">累積維修費</span>
+                <span class="text-sm font-bold text-milk-text mt-0.5 block">${Utils.formatMoney(stats.totalRepair, settings.currency)}</span>
+              </div>
+              <div class="p-3 rounded-2xl border border-milk-border">
+                <span class="text-[11px] text-milk-sub block">累積燃油費</span>
+                <span class="text-sm font-bold text-milk-text mt-0.5 block">${Utils.formatMoney(stats.totalFuel, settings.currency)}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4.3 保養與到期提醒卡片 -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-milk-primary"></i>
+                <span>提醒與待確認事項 (${reminders.length})</span>
+              </h3>
+              <button onclick="app.navigate('reminders')" class="text-xs text-milk-dark font-medium flex items-center gap-0.5">
+                <span>提醒中心</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            ${reminders.length === 0 ? `
+              <div class="py-6 text-center bg-milk-bg/60 rounded-2xl">
+                <p class="text-xs text-milk-sub">目前沒有即將到期或逾期的提醒項目</p>
+              </div>
+            ` : `
+              <div class="space-y-2">
+                ${reminders.slice(0, 4).map(r => {
+                  const styleMap = {
+                    overdue: 'bg-milk-dangerBg border-milk-danger/30 text-milk-danger',
+                    upcoming: 'bg-milk-warnBg border-milk-warn/30 text-milk-warn',
+                    check: 'bg-milk-bg border-milk-border text-milk-dark'
+                  };
+                  const tagText = { overdue: '已逾期', upcoming: '即將到期', check: '待確認' };
+                  return `
+                    <div onclick="app.navigate('reminders')" class="p-3 rounded-2xl border ${styleMap[r.status]} flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80">${tagText[r.status]}</span>
+                          <span class="text-xs font-bold text-milk-text truncate">${Utils.escapeHtml(r.title)}</span>
+                        </div>
+                        <p class="text-[11px] text-milk-sub mt-1 truncate">${Utils.escapeHtml(r.subtitle)}</p>
+                      </div>
+                      <i data-lucide="chevron-right" class="w-4 h-4 shrink-0 opacity-60"></i>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- 4.4 最近 5 筆紀錄 -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-milk-primary"></i>
+                <span>最近紀錄</span>
+              </h3>
+              <button onclick="app.navigate('timeline')" class="text-xs text-milk-dark font-medium flex items-center gap-0.5">
+                <span>車輛履歷</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            ${recentRecords.length === 0 ? `
+              <div class="py-8 text-center bg-milk-bg/60 rounded-2xl space-y-1">
+                <p class="text-xs font-medium text-milk-text">尚無任何保養、維修或費用紀錄</p>
+                <p class="text-[11px] text-milk-sub">點擊上方「記保養維修」或「記用車支出」開始建立您的第一筆資料</p>
+              </div>
+            ` : `
+              <div class="divide-y divide-milk-border">
+                ${recentRecords.map(rec => `
+                  <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-medium ${rec.source === 'maintenance' ? 'bg-milk-light/60 text-milk-dark' : 'bg-milk-bg text-milk-sub'}">
+                          ${Utils.escapeHtml(rec.subType)}
+                        </span>
+                        <span class="text-xs text-milk-sub">${Utils.formatDate(rec.date, settings.dateFormat)}</span>
+                      </div>
+                      <p class="text-xs text-milk-text font-medium mt-1 truncate">
+                        ${rec.vendor ? Utils.escapeHtml(rec.vendor) : (rec.note ? Utils.escapeHtml(rec.note) : Utils.escapeHtml(rec.subType))}
+                        ${rec.mileage ? ` · ${Number(rec.mileage).toLocaleString()} km` : ''}
+                      </p>
+                    </div>
+                    <span class="text-sm font-bold text-milk-text shrink-0">${Utils.formatMoney(rec.amount, settings.currency)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 分頁 2：保養維修紀錄 (CRUD + 多零件 + 附件 + 搜尋篩選排序)
+      // --------------------------------------------------------------------------
+      renderMaintenancePage() {
+        const { maintenanceRecords, maintenanceItems, attachments, settings } = this.state;
+        const f = this.filters;
+
+        // 取得所有年份供篩選
+        const years = [...new Set(maintenanceRecords.map(r => (r.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+
+        let filtered = maintenanceRecords.filter(rec => {
+          if (f.maintType !== 'ALL' && rec.type !== f.maintType) return false;
+          if (f.maintYear !== 'ALL' && !(rec.date || '').startsWith(f.maintYear)) return false;
+          if (f.maintSearch.trim()) {
+            const kw = f.maintSearch.trim().toLowerCase();
+            const itemsText = maintenanceItems
+              .filter(i => i.maintenanceId === rec.id)
+              .map(i => `${i.itemName} ${i.brand} ${i.partModel}`)
+              .join(' ')
+              .toLowerCase();
+            const hay = `${rec.type} ${rec.vendor} ${rec.address} ${rec.note} ${itemsText}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (f.maintSort === 'date_desc') return (b.date || '').localeCompare(a.date || '');
+          if (f.maintSort === 'date_asc') return (a.date || '').localeCompare(b.date || '');
+          if (f.maintSort === 'mileage_desc') return (Number(b.mileage) || 0) - (Number(a.mileage) || 0);
+          if (f.maintSort === 'cost_desc') return (Number(b.totalAmount) || 0) - (Number(a.totalAmount) || 0);
+          return 0;
+        });
+
+        return `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-milk-text">保養與維修紀錄</h2>
+              <p class="text-xs text-milk-sub">支援單次多零件更換與耗材週期自動同步</p>
+            </div>
+            <button onclick="app.openMaintenanceModal()" class="px-4 py-2.5 rounded-2xl bg-milk-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm active:scale-95">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增紀錄</span>
+            </button>
+          </div>
+
+          <!-- 搜尋與篩選列 -->
+          <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-milk-sub absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" value="${Utils.escapeHtml(f.maintSearch)}" oninput="app.updateFilter('maintSearch', this.value)"
+                placeholder="搜尋項目、零件品牌、型號、保修廠..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-milk-bg border border-milk-border text-sm" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <select onchange="app.updateFilter('maintType', this.value)" class="px-2.5 py-2 rounded-xl bg-milk-bg border border-milk-border text-xs text-milk-text">
+                <option value="ALL">全部類型</option>
+                ${MAINTENANCE_TYPES.map(t => `<option value="${t}" ${f.maintType === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+
+              <select onchange="app.updateFilter('maintYear', this.value)" class="px-2.5 py-2 rounded-xl bg-milk-bg border border-milk-border text-xs text-milk-text">
+                <option value="ALL">全部年份</option>
+                ${years.map(y => `<option value="${y}" ${f.maintYear === y ? 'selected' : ''}>${y} 年</option>`).join('')}
+              </select>
+
+              <select onchange="app.updateFilter('maintSort', this.value)" class="px-2.5 py-2 rounded-xl bg-milk-bg border border-milk-border text-xs text-milk-text">
+                <option value="date_desc" ${f.maintSort === 'date_desc' ? 'selected' : ''}>日期新到舊</option>
+                <option value="date_asc" ${f.maintSort === 'date_asc' ? 'selected' : ''}>日期舊到新</option>
+                <option value="mileage_desc" ${f.maintSort === 'mileage_desc' ? 'selected' : ''}>里程高到低</option>
+                <option value="cost_desc" ${f.maintSort === 'cost_desc' ? 'selected' : ''}>金額高到低</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 紀錄列表 -->
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-3xl p-10 text-center border border-milk-border space-y-2">
+              <div class="w-12 h-12 rounded-2xl bg-milk-bg text-milk-primary flex items-center justify-center mx-auto">
+                <i data-lucide="wrench" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-milk-text">尚無符合條件的保養維修紀錄</p>
+              <p class="text-xs text-milk-sub">點擊右上角「新增紀錄」建立完整工單與零件明細</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${filtered.map(rec => {
+                const items = maintenanceItems.filter(i => i.maintenanceId === rec.id);
+                const attCount = attachments.filter(a => a.parentId === rec.id).length;
+                return `
+                  <article onclick="app.viewMaintenanceDetail('${rec.id}')" class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-2.5 cursor-pointer active:scale-[0.99] transition">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="px-2.5 py-0.5 rounded-lg bg-milk-light/60 text-milk-dark text-xs font-semibold">${Utils.escapeHtml(rec.type)}</span>
+                          <span class="text-xs text-milk-sub">${Utils.formatDate(rec.date, settings.dateFormat)}</span>
+                        </div>
+                        <h3 class="text-sm font-bold text-milk-text mt-1.5">
+                          ${rec.vendor ? Utils.escapeHtml(rec.vendor) : '未填寫保修廠'}
+                          <span class="text-xs font-normal text-milk-sub ml-1">(${Number(rec.mileage).toLocaleString()} km)</span>
+                        </h3>
+                      </div>
+                      <span class="text-base font-bold text-milk-dark">${Utils.formatMoney(rec.totalAmount, settings.currency)}</span>
+                    </div>
+
+                    ${items.length > 0 ? `
+                      <div class="flex flex-wrap gap-1.5 pt-0.5">
+                        ${items.map(it => `
+                          <span class="px-2 py-0.5 rounded-md bg-milk-bg text-milk-text text-[11px]">
+                            ${Utils.escapeHtml(it.itemName)}${it.brand ? ` (${Utils.escapeHtml(it.brand)})` : ''}
+                          </span>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+
+                    <div class="flex items-center justify-between pt-1 border-t border-milk-border/60 text-[11px] text-milk-sub">
+                      <span>零件 ${items.length} 項 · 工資 ${Utils.formatMoney(rec.laborCost || 0, settings.currency)}</span>
+                      <div class="flex items-center gap-2">
+                        ${attCount > 0 ? `<span class="flex items-center gap-1 text-milk-dark"><i data-lucide="paperclip" class="w-3 h-3"></i>${attCount}</span>` : ''}
+                        <span class="text-milk-dark font-medium">查看詳情 ›</span>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 分頁 3：耗材管理（15 項預設 + 自訂新增 + 雙重邏輯計算）
+      // --------------------------------------------------------------------------
+      renderConsumablesPage() {
+        const { consumables, vehicle, settings } = this.state;
+        const currentMileage = Number(vehicle.currentMileage) || 0;
+        const filterStatus = this.filters.consStatus;
+
+        const evaluated = consumables.map(c => ({
+          ...c,
+          eval: ReminderEngine.evaluateConsumable(c, currentMileage, settings)
+        }));
+
+        const filtered = evaluated.filter(c => {
+          if (filterStatus === 'ALL') return true;
+          return c.eval.status === filterStatus;
+        });
+
+        return `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-milk-text">耗材週期管理</h2>
+              <p class="text-xs text-milk-sub">預設週期僅供參考建議，可依實際車況自行調整</p>
+            </div>
+            <button onclick="app.openConsumableModal()" class="px-3.5 py-2.5 rounded-2xl bg-milk-dark text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增耗材</span>
+            </button>
+          </div>
+
+          <!-- 狀態快篩 -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${[
+              { id: 'ALL', label: `全部 (${evaluated.length})` },
+              { id: 'overdue', label: `已逾期 (${evaluated.filter(x => x.eval.status === 'overdue').length})` },
+              { id: 'upcoming', label: `即將保養 (${evaluated.filter(x => x.eval.status === 'upcoming').length})` },
+              { id: 'normal', label: `正常 (${evaluated.filter(x => x.eval.status === 'normal').length})` },
+              { id: 'unconfigured', label: `未設定基準 (${evaluated.filter(x => x.eval.status === 'unconfigured').length})` }
+            ].map(tab => `
+              <button onclick="app.updateFilter('consStatus', '${tab.id}')"
+                class="px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 border transition ${filterStatus === tab.id ? 'bg-milk-dark text-white border-milk-dark' : 'bg-white text-milk-sub border-milk-border'}">
+                ${tab.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="space-y-3">
+            ${filtered.map(c => {
+              const st = c.eval.status;
+              const badgeMap = {
+                overdue: { text: '已逾期', cls: 'bg-milk-dangerBg text-milk-danger' },
+                upcoming: { text: '即將保養', cls: 'bg-milk-warnBg text-milk-warn' },
+                normal: { text: '正常', cls: 'bg-milk-successBg text-milk-success' },
+                unconfigured: { text: '待建立基準', cls: 'bg-milk-bg text-milk-sub' }
+              };
+              const badge = badgeMap[st];
+
+              return `
+                <div onclick="app.openConsumableModal('${c.id}')" class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-2.5 cursor-pointer active:scale-[0.99] transition">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <h3 class="text-sm font-bold text-milk-text">${Utils.escapeHtml(c.name)}</h3>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${badge.cls}">${badge.text}</span>
+                      </div>
+                      <p class="text-[11px] text-milk-sub mt-0.5">
+                        建議週期：${c.cycleKm ? `每 ${Number(c.cycleKm).toLocaleString()} km` : '未設里程'} ／ ${c.cycleMonths ? `每 ${c.cycleMonths} 個月` : '未設月數'}
+                        ${c.brand ? ` · 品牌：${Utils.escapeHtml(c.brand)}` : ''}
+                      </p>
+                    </div>
+                    <i data-lucide="edit-3" class="w-4 h-4 text-milk-sub"></i>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2 bg-milk-bg/70 rounded-2xl p-2.5 text-xs">
+                    <div>
+                      <span class="text-[10px] text-milk-sub block">上次更換</span>
+                      <span class="font-medium text-milk-text">
+                        ${c.lastReplacedDate ? Utils.formatDate(c.lastReplacedDate, settings.dateFormat) : '未紀錄'}
+                        ${c.lastReplacedMileage !== null && c.lastReplacedMileage !== '' ? ` (${Number(c.lastReplacedMileage).toLocaleString()} km)` : ''}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-milk-sub block">下次預計 / 剩餘</span>
+                      <span class="font-semibold ${st === 'overdue' ? 'text-milk-danger' : (st === 'upcoming' ? 'text-milk-warn' : 'text-milk-dark')}">
+                        ${c.nextDueMileage ? `${Number(c.nextDueMileage).toLocaleString()} km` : '—'}
+                        ${c.eval.remKm !== null ? ` (${c.eval.remKm > 0 ? '剩 ' + c.eval.remKm.toLocaleString() : '超 ' + Math.abs(c.eval.remKm).toLocaleString()} km)` : ''}
+                      </span>
+                      ${c.nextDueDate ? `<span class="block text-[10px] text-milk-sub">${Utils.formatDate(c.nextDueDate, settings.dateFormat)} (${c.eval.remDays > 0 ? '剩 ' + c.eval.remDays + ' 天' : '已到期'})</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 分頁 4：用車費用管理 & Chart.js 圖表 & 每公里成本
+      // --------------------------------------------------------------------------
+      renderExpensesPage() {
+        const { settings } = this.state;
+        const stats = StatsEngine.computeSummary(this.state);
+        const f = this.filters;
+
+        const years = [...new Set(stats.unified.map(u => (u.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+        const filteredList = stats.unified.filter(item => {
+          if (f.expType !== 'ALL' && item.category !== f.expType && item.subType !== f.expType) return false;
+          if (f.expYear !== 'ALL' && !(item.date || '').startsWith(f.expYear)) return false;
+          return true;
+        });
+
+        return `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-milk-text">用車費用與成本分析</h2>
+              <p class="text-xs text-milk-sub">自動整合保養維修與日常支出，絕不重複計算</p>
+            </div>
+            <button onclick="app.openExpenseModal()" class="px-4 py-2.5 rounded-2xl bg-milk-dark text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增支出</span>
+            </button>
+          </div>
+
+          <!-- 8.3 每公里成本卡片（區分含購車與不含購車） -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text">每公里持有與用車成本</h3>
+              <span class="text-[11px] text-milk-sub">累積行駛 ${stats.drivenKm.toLocaleString()} km</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-milk-bg rounded-2xl p-3.5">
+                <span class="text-[11px] text-milk-sub block">純用車成本 / km（不含車價）</span>
+                <span class="text-lg font-bold text-milk-dark mt-1 block">
+                  ${stats.operatingCostPerKm !== null ? `${settings.currency} ${stats.operatingCostPerKm.toFixed(2)}` : '尚無行駛里程'}
+                </span>
+                <span class="text-[10px] text-milk-sub mt-0.5 block">累積用車：${Utils.formatMoney(stats.totalOperatingCost, settings.currency)}</span>
+              </div>
+              <div class="bg-milk-bg rounded-2xl p-3.5">
+                <span class="text-[11px] text-milk-sub block">總持有成本 / km（含購車價）</span>
+                <span class="text-lg font-bold text-milk-text mt-1 block">
+                  ${stats.ownershipCostPerKm !== null ? `${settings.currency} ${stats.ownershipCostPerKm.toFixed(2)}` : '尚無行駛里程'}
+                </span>
+                <span class="text-[10px] text-milk-sub mt-0.5 block">含車價：${Utils.formatMoney(stats.totalOwnershipCost, settings.currency)}</span>
+              </div>
+            </div>
+
+            <!-- 六大分類小計 -->
+            <div class="grid grid-cols-3 gap-2 pt-1 text-xs">
+              <div class="p-2.5 rounded-xl border border-milk-border">
+                <span class="text-[10px] text-milk-sub block">定期保養</span>
+                <span class="font-bold text-milk-text">${Utils.formatMoney(stats.totalMaintenance, settings.currency)}</span>
+              </div>
+              <div class="p-2.5 rounded-xl border border-milk-border">
+                <span class="text-[10px] text-milk-sub block">維修費用</span>
+                <span class="font-bold text-milk-text">${Utils.formatMoney(stats.totalRepair, settings.currency)}</span>
+              </div>
+              <div class="p-2.5 rounded-xl border border-milk-border">
+                <span class="text-[10px] text-milk-sub block">汽油燃油</span>
+                <span class="font-bold text-milk-text">${Utils.formatMoney(stats.totalFuel, settings.currency)}</span>
+              </div>
+              <div class="p-2.5 rounded-xl border border-milk-border">
+                <span class="text-[10px] text-milk-sub block">保險費用</span>
+                <span class="font-bold text-milk-text">${Utils.formatMoney(stats.totalInsurance, settings.currency)}</span>
+              </div>
+              <div class="p-2.5 rounded-xl border border-milk-border">
+                <span class="text-[10px] text-milk-sub block">牌照燃料稅</span>
+                <span class="font-bold text-milk-text">${Utils.formatMoney(stats.totalTax, settings.currency)}</span>
+              </div>
+              <div class="p-2.5 rounded-xl border border-milk-border">
+                <span class="text-[10px] text-milk-sub block">停車洗車其他</span>
+                <span class="font-bold text-milk-text">${Utils.formatMoney(stats.totalOther, settings.currency)}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 8.2 Chart.js 四大統計圖表 -->
+          <section class="space-y-4">
+            <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border">
+              <h4 class="text-xs font-bold text-milk-text mb-3">1. 每月支出趨勢折線圖</h4>
+              <div class="h-52 w-full"><canvas id="chartMonthlyLine"></canvas></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border">
+                <h4 class="text-xs font-bold text-milk-text mb-3">2. 費用類型佔比圓餅圖</h4>
+                <div class="h-52 w-full"><canvas id="chartCategoryPie"></canvas></div>
+              </div>
+              <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border">
+                <h4 class="text-xs font-bold text-milk-text mb-3">3. 年度支出長條圖</h4>
+                <div class="h-52 w-full"><canvas id="chartYearlyBar"></canvas></div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border">
+              <h4 class="text-xs font-bold text-milk-text mb-3">4. 累積持有成本趨勢圖（含購車基準）</h4>
+              <div class="h-52 w-full"><canvas id="chartCumulativeTrend"></canvas></div>
+            </div>
+          </section>
+
+          <!-- 支出明細列表 -->
+          <section class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-milk-text">支出明細 (${filteredList.length})</h3>
+              <div class="flex gap-2">
+                <select onchange="app.updateFilter('expType', this.value)" class="px-2.5 py-1.5 rounded-xl bg-milk-bg border border-milk-border text-xs">
+                  <option value="ALL">全部類型</option>
+                  ${EXPENSE_TYPES.map(t => `<option value="${t}" ${f.expType === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+                <select onchange="app.updateFilter('expYear', this.value)" class="px-2.5 py-1.5 rounded-xl bg-milk-bg border border-milk-border text-xs">
+                  <option value="ALL">全部年份</option>
+                  ${years.map(y => `<option value="${y}" ${f.expYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${filteredList.length === 0 ? `
+              <p class="text-xs text-milk-sub text-center py-6">尚無符合條件的支出紀錄</p>
+            ` : `
+              <div class="divide-y divide-milk-border">
+                ${filteredList.map(item => `
+                  <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-milk-bg text-milk-dark">${Utils.escapeHtml(item.subType)}</span>
+                        <span class="text-xs text-milk-sub">${Utils.formatDate(item.date, settings.dateFormat)}</span>
+                      </div>
+                      <p class="text-xs text-milk-text mt-1 truncate">
+                        ${item.vendor ? Utils.escapeHtml(item.vendor) : ''} ${item.note ? `· ${Utils.escapeHtml(item.note)}` : ''}
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-sm font-bold text-milk-text">${Utils.formatMoney(item.amount, settings.currency)}</span>
+                      ${item.source === 'expense' ? `
+                        <button onclick="app.openExpenseModal('${item.id}')" class="p-1.5 text-milk-sub hover:text-milk-dark" aria-label="編輯">
+                          <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      ` : `<span class="text-[10px] text-milk-sub bg-milk-bg px-1.5 py-0.5 rounded">保養單</span>`}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        `;
+      }
+
+      initExpenseCharts() {
+        const stats = StatsEngine.computeSummary(this.state);
+        const unified = [...stats.unified].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const palette = ['#80664F', '#B69B82', '#6E8B74', '#C88A55', '#93877B', '#B86458'];
+
+        // 1. 每月支出折線圖
+        const monthMap = {};
+        unified.forEach(u => {
+          if (!u.date) return;
+          const ym = u.date.slice(0, 7);
+          monthMap[ym] = (monthMap[ym] || 0) + u.amount;
+        });
+        const monthLabels = Object.keys(monthMap);
+        const ctx1 = document.getElementById('chartMonthlyLine');
+        if (ctx1) {
+          this.charts.monthly = new Chart(ctx1, {
+            type: 'line',
+            data: {
+              labels: monthLabels.length ? monthLabels : ['尚無資料'],
+              datasets: [{
+                label: '每月支出',
+                data: monthLabels.length ? monthLabels.map(k => monthMap[k]) : [0],
+                borderColor: '#80664F',
+                backgroundColor: 'rgba(182, 155, 130, 0.22)',
+                fill: true,
+                tension: 0.3
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+          });
+        }
+
+        // 2. 費用類型圓餅圖
+        const catLabels = ['定期保養', '維修費用', '汽油燃油', '保險費用', '稅金', '其他'];
+        const catData = [
+          stats.totalMaintenance, stats.totalRepair, stats.totalFuel,
+          stats.totalInsurance, stats.totalTax, stats.totalOther
+        ];
+        const ctx2 = document.getElementById('chartCategoryPie');
+        if (ctx2) {
+          this.charts.pie = new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+              labels: catLabels,
+              datasets: [{
+                data: catData.some(v => v > 0) ? catData : [1],
+                backgroundColor: catData.some(v => v > 0) ? palette : ['#EAE4DC']
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } }
+          });
+        }
+
+        // 3. 年度支出長條圖
+        const yearMap = {};
+        unified.forEach(u => {
+          if (!u.date) return;
+          const y = u.date.slice(0, 4);
+          yearMap[y] = (yearMap[y] || 0) + u.amount;
+        });
+        const yearLabels = Object.keys(yearMap);
+        const ctx3 = document.getElementById('chartYearlyBar');
+        if (ctx3) {
+          this.charts.yearly = new Chart(ctx3, {
+            type: 'bar',
+            data: {
+              labels: yearLabels.length ? yearLabels : [String(new Date().getFullYear())],
+              datasets: [{
+                label: '年度支出',
+                data: yearLabels.length ? yearLabels.map(k => yearMap[k]) : [0],
+                backgroundColor: '#B69B82',
+                borderRadius: 8
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+          });
+        }
+
+        // 4. 累積持有成本趨勢圖
+        let running = Number(this.state.vehicle.purchasePrice) || 0;
+        const cumLabels = [Utils.formatDate(this.state.vehicle.purchaseDate)];
+        const cumValues = [running];
+        monthLabels.forEach(ym => {
+          running += monthMap[ym];
+          cumLabels.push(ym);
+          cumValues.push(running);
+        });
+        const ctx4 = document.getElementById('chartCumulativeTrend');
+        if (ctx4) {
+          this.charts.cum = new Chart(ctx4, {
+            type: 'line',
+            data: {
+              labels: cumLabels,
+              datasets: [{
+                label: '累積持有成本（含車價）',
+                data: cumValues,
+                borderColor: '#6E8B74',
+                backgroundColor: 'rgba(110, 139, 116, 0.15)',
+                fill: true,
+                tension: 0.25
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+          });
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // 分頁 5：更多功能選單
+      // --------------------------------------------------------------------------
+      renderMoreMenu() {
+        const menuItems = [
+          { tab: 'reminders', icon: 'bell-ring', title: '保養提醒中心', desc: '檢視到期項目、延後提醒或標記完成' },
+          { tab: 'mileage', icon: 'gauge', title: '里程紀錄與統計', desc: '每月/每年行駛里程與異常驗證' },
+          { tab: 'timeline', icon: 'git-commit', title: '車輛履歷時間軸', desc: '完整購車、保養、維修與保險歷史匯出' },
+          { tab: 'warranty_ins_tax', icon: 'shield-check', title: '保固、保險與稅金', desc: '合約期限、保單管理與牌照燃料稅紀錄' },
+          { tab: 'backup_settings', icon: 'database', title: '資料備份、匯出與設定', desc: 'JSON 完整備份還原、Excel CSV 匯出、門檻設定' }
+        ];
+
+        return `
+          <div>
+            <h2 class="text-lg font-bold text-milk-text">更多管理功能</h2>
+            <p class="text-xs text-milk-sub">所有資料皆安全儲存於本機 IndexedDB</p>
+          </div>
+
+          <div class="space-y-3">
+            ${menuItems.map(m => `
+              <button onclick="app.navigate('${m.tab}')" class="w-full bg-white rounded-3xl p-4 shadow-soft border border-milk-border flex items-center justify-between gap-3 text-left active:scale-[0.99] transition">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-11 h-11 rounded-2xl bg-milk-bg text-milk-dark flex items-center justify-center shrink-0">
+                    <i data-lucide="${m.icon}" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-bold text-milk-text">${m.title}</h3>
+                    <p class="text-xs text-milk-sub mt-0.5">${m.desc}</p>
+                  </div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-milk-sub shrink-0"></i>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 子頁面：保養提醒中心
+      // --------------------------------------------------------------------------
+      renderRemindersPage() {
+        const reminders = ReminderEngine.computeAllReminders({
+          ...this.state,
+          warranties: this.state.warrantyRecords,
+          insurances: this.state.insuranceRecords,
+          taxes: this.state.taxRecords
+        });
+
+        return `
+          <div class="flex items-center gap-2">
+            <button onclick="app.navigate('more')" class="w-9 h-9 rounded-xl bg-white border border-milk-border flex items-center justify-center">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+              <h2 class="text-lg font-bold text-milk-text">保養與合約提醒中心</h2>
+              <p class="text-xs text-milk-sub">開啟系統時自動依本機最新里程與日期重新計算</p>
+            </div>
+          </div>
+
+          ${reminders.length === 0 ? `
+            <div class="bg-white rounded-3xl p-10 text-center border border-milk-border space-y-2">
+              <div class="w-12 h-12 rounded-2xl bg-milk-successBg text-milk-success flex items-center justify-center mx-auto">
+                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-bold text-milk-text">目前無待處理提醒</p>
+              <p class="text-xs text-milk-sub">所有耗材週期與合約皆在安全範圍內</p>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${reminders.map(r => `
+                <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r.status === 'overdue' ? 'bg-milk-dangerBg text-milk-danger' : (r.status === 'upcoming' ? 'bg-milk-warnBg text-milk-warn' : 'bg-milk-bg text-milk-dark')}">
+                        ${r.typeLabel}
+                      </span>
+                      <h3 class="text-sm font-bold text-milk-text mt-1">${Utils.escapeHtml(r.title)}</h3>
+                      <p class="text-xs text-milk-sub mt-0.5">${Utils.escapeHtml(r.subtitle)}</p>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2 pt-1 border-t border-milk-border">
+                    ${r.category === 'consumable' ? `
+                      <button onclick="app.openMaintenanceModal(null, '${r.sourceId}')" class="px-3 py-1.5 rounded-xl bg-milk-dark text-white text-xs font-medium">標記完成並記保養</button>
+                      <button onclick="app.openConsumableModal('${r.sourceId}')" class="px-3 py-1.5 rounded-xl bg-milk-bg text-milk-text text-xs font-medium">調整週期</button>
+                    ` : ''}
+                    ${r.category === 'warranty_check' || r.category === 'warranty' ? `
+                      <button onclick="app.navigate('warranty_ins_tax')" class="px-3 py-1.5 rounded-xl bg-milk-dark text-white text-xs font-medium">前往設定保固合約</button>
+                    ` : ''}
+                    <button onclick="app.snoozeReminder('${r.sourceId}', 7)" class="px-3 py-1.5 rounded-xl bg-milk-bg text-milk-sub text-xs">延後 7 天</button>
+                    <button onclick="app.ignoreReminder('${r.sourceId}')" class="px-3 py-1.5 rounded-xl bg-milk-bg text-milk-sub text-xs">忽略此提醒</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        `;
+      }
+
+      async snoozeReminder(sourceId, days) {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        const snoozeUntil = d.toISOString().slice(0, 10);
+        await this.db.put('reminders', {
+          id: `remstate_${sourceId}`,
+          vehicleId: this.state.vehicle.id,
+          sourceId,
+          status: 'snoozed',
+          snoozeUntil
+        });
+        await this.reloadAllData();
+        this.render();
+        this.toast(`已將提醒延後 ${days} 天`);
+      }
+
+      async ignoreReminder(sourceId) {
+        await this.db.put('reminders', {
+          id: `remstate_${sourceId}`,
+          vehicleId: this.state.vehicle.id,
+          sourceId,
+          status: 'ignored'
+        });
+        await this.reloadAllData();
+        this.render();
+        this.toast('已忽略此項提醒');
+      }
+
+      // --------------------------------------------------------------------------
+      // 子頁面：里程管理與統計
+      // --------------------------------------------------------------------------
+      renderMileagePage() {
+        const { vehicle, mileageRecords, settings } = this.state;
+        const sorted = [...mileageRecords].sort((a, b) => (b.date || '').localeCompare(a.date || '') || Number(b.mileage) - Number(a.mileage));
+
+        const purchaseKm = Number(vehicle.purchaseMileage) || 0;
+        const currentKm = Number(vehicle.currentMileage) || 0;
+        const drivenKm = Math.max(0, currentKm - purchaseKm);
+
+        // 最近 30 天行駛里程計算
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const cutoffStr = thirtyDaysAgo.toISOString().slice(0, 10);
+        const olderRecords = sorted.filter(r => r.date <= cutoffStr);
+        const base30Km = olderRecords.length > 0 ? Number(olderRecords[0].mileage) : purchaseKm;
+        const last30DaysKm = Math.max(0, currentKm - base30Km);
+
+        // 平均每月行駛里程
+        const daysSincePurchase = Math.max(1, Utils.diffDays(Utils.todayStr(), vehicle.purchaseDate) || 1);
+        const monthsElapsed = Math.max(1, daysSincePurchase / 30.4375);
+        const avgMonthlyKm = Math.round(drivenKm / monthsElapsed);
+
+        return `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <button onclick="app.navigate('more')" class="w-9 h-9 rounded-xl bg-white border border-milk-border flex items-center justify-center">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+              <div>
+                <h2 class="text-lg font-bold text-milk-text">里程管理</h2>
+                <p class="text-xs text-milk-sub">嚴格驗證里程遞增，自動重算保養提醒</p>
+              </div>
+            </div>
+            <button onclick="app.openMileageModal()" class="px-3.5 py-2.5 rounded-2xl bg-milk-dark text-white text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>新增里程</span>
+            </button>
+          </div>
+
+          <!-- 統計卡片 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="bg-white rounded-2xl p-3.5 border border-milk-border">
+              <span class="text-[11px] text-milk-sub block">目前總里程</span>
+              <span class="text-base font-bold text-milk-dark mt-0.5 block">${currentKm.toLocaleString()} km</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-milk-border">
+              <span class="text-[11px] text-milk-sub block">累積行駛里程</span>
+              <span class="text-base font-bold text-milk-text mt-0.5 block">${drivenKm.toLocaleString()} km</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-milk-border">
+              <span class="text-[11px] text-milk-sub block">最近 30 天行駛</span>
+              <span class="text-base font-bold text-milk-text mt-0.5 block">${last30DaysKm.toLocaleString()} km</span>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-milk-border">
+              <span class="text-[11px] text-milk-sub block">平均每月行駛</span>
+              <span class="text-base font-bold text-milk-text mt-0.5 block">${avgMonthlyKm.toLocaleString()} km</span>
+            </div>
+          </div>
+
+          <!-- 歷史里程紀錄 -->
+          <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-2">
+            <h3 class="text-sm font-bold text-milk-text">里程歷史紀錄 (${sorted.length})</h3>
+            ${sorted.length === 0 ? `
+              <p class="text-xs text-milk-sub text-center py-6">尚無額外里程紀錄（購入基準里程：${purchaseKm.toLocaleString()} km）</p>
+            ` : `
+              <div class="divide-y divide-milk-border">
+                ${sorted.map((rec, idx) => {
+                  const prevKm = idx < sorted.length - 1 ? Number(sorted[idx + 1].mileage) : purchaseKm;
+                  const diff = Number(rec.mileage) - prevKm;
+                  return `
+                    <div class="py-3 flex items-center justify-between gap-2">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-sm font-bold text-milk-text">${Number(rec.mileage).toLocaleString()} km</span>
+                          ${diff >= 0
+                            ? `<span class="text-[11px] text-milk-success bg-milk-successBg px-2 py-0.5 rounded">+${diff.toLocaleString()} km</span>`
+                            : `<span class="text-[11px] text-milk-danger bg-milk-dangerBg px-2 py-0.5 rounded">異常里程差</span>`
+                          }
+                        </div>
+                        <p class="text-xs text-milk-sub mt-0.5">${Utils.formatDate(rec.date, settings.dateFormat)} ${rec.note ? `· ${Utils.escapeHtml(rec.note)}` : ''}</p>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <button onclick="app.openMileageModal('${rec.id}')" class="p-2 text-milk-sub hover:text-milk-dark"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                        <button onclick="app.deleteMileageRecord('${rec.id}')" class="p-2 text-milk-sub hover:text-milk-danger"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 子頁面：保固、保險及稅金管理
+      // --------------------------------------------------------------------------
+      renderWarrantyInsTaxPage() {
+        const { warrantyRecords, insuranceRecords, taxRecords, vehicle, settings } = this.state;
+        const currentKm = Number(vehicle.currentMileage) || 0;
+
+        return `
+          <div class="flex items-center gap-2">
+            <button onclick="app.navigate('more')" class="w-9 h-9 rounded-xl bg-white border border-milk-border flex items-center justify-center">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+              <h2 class="text-lg font-bold text-milk-text">保固、保險與稅金</h2>
+              <p class="text-xs text-milk-sub">合約效期追蹤與年度規費管理</p>
+            </div>
+          </div>
+
+          <!-- 10.1 保固管理 -->
+          <section class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text flex items-center gap-1.5">
+                <i data-lucide="shield" class="w-4 h-4 text-milk-primary"></i>
+                <span>車輛保固合約</span>
+              </h3>
+              <button onclick="app.openWarrantyModal()" class="text-xs text-milk-dark font-semibold">+ 新增保固</button>
+            </div>
+
+            ${warrantyRecords.map(w => {
+              const remDays = w.endDate ? Utils.diffDays(w.endDate) : null;
+              const endKm = (w.startMileage !== null && w.mileageLimit) ? Number(w.startMileage) + Number(w.mileageLimit) : null;
+              const remKm = endKm !== null ? endKm - currentKm : null;
+
+              return `
+                <div onclick="app.openWarrantyModal('${w.id}')" class="p-3.5 rounded-2xl bg-milk-bg/70 border border-milk-border space-y-2 cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold text-milk-text">${Utils.escapeHtml(w.name)}</span>
+                    <span class="text-xs text-milk-dark font-medium">編輯 ›</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span class="text-[10px] text-milk-sub block">保固期間</span>
+                      <span class="font-medium">${w.startDate && w.endDate ? `${Utils.formatDate(w.startDate)} ~ ${Utils.formatDate(w.endDate)}` : '依實際保固合約確認'}</span>
+                      ${remDays !== null ? `<span class="block text-[10px] ${remDays <= 0 ? 'text-milk-danger' : 'text-milk-sub'}">${remDays <= 0 ? '已過期' : `剩餘 ${remDays} 天`}</span>` : ''}
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-milk-sub block">保固里程上限</span>
+                      <span class="font-medium">${endKm ? `${endKm.toLocaleString()} km` : '未設定'}</span>
+                      ${remKm !== null ? `<span class="block text-[10px] ${remKm <= 0 ? 'text-milk-danger' : 'text-milk-sub'}">${remKm <= 0 ? '已超過里程限制' : `剩餘 ${remKm.toLocaleString()} km`}</span>` : ''}
+                    </div>
+                  </div>
+                  ${Array.isArray(w.coveredItems) && w.coveredItems.length > 0 ? `
+                    <div class="flex flex-wrap gap-1 pt-1">
+                      ${w.coveredItems.map(item => `<span class="px-2 py-0.5 rounded bg-white text-[10px] text-milk-text border border-milk-border">${Utils.escapeHtml(item)}</span>`).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </section>
+
+          <!-- 10.2 保險管理 -->
+          <section class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text flex items-center gap-1.5">
+                <i data-lucide="file-check" class="w-4 h-4 text-milk-primary"></i>
+                <span>汽車保險紀錄</span>
+              </h3>
+              <button onclick="app.openInsuranceModal()" class="text-xs text-milk-dark font-semibold">+ 新增保單</button>
+            </div>
+
+            ${insuranceRecords.length === 0 ? `
+              <p class="text-xs text-milk-sub text-center py-4">尚無強制險或任意險紀錄</p>
+            ` : `
+              <div class="space-y-2.5">
+                ${insuranceRecords.map(ins => {
+                  const remDays = ins.endDate ? Utils.diffDays(ins.endDate) : null;
+                  return `
+                    <div onclick="app.openInsuranceModal('${ins.id}')" class="p-3.5 rounded-2xl border border-milk-border flex items-center justify-between gap-2 cursor-pointer">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="px-2 py-0.5 rounded bg-milk-light/60 text-milk-dark text-[10px] font-semibold">${Utils.escapeHtml(ins.policyType)}</span>
+                          <span class="text-xs font-bold text-milk-text">${Utils.escapeHtml(ins.company)}</span>
+                        </div>
+                        <p class="text-[11px] text-milk-sub mt-1">
+                          到期日：${Utils.formatDate(ins.endDate, settings.dateFormat)}
+                          ${remDays !== null ? ` (${remDays <= 0 ? '已過期' : `剩 ${remDays} 天`})` : ''}
+                        </p>
+                      </div>
+                      <span class="text-sm font-bold text-milk-text">${Utils.formatMoney(ins.premium, settings.currency)}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- 10.3 稅金管理 -->
+          <section class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-milk-text flex items-center gap-1.5">
+                <i data-lucide="landmark" class="w-4 h-4 text-milk-primary"></i>
+                <span>牌照稅與汽燃費</span>
+              </h3>
+              <button onclick="app.openTaxModal()" class="text-xs text-milk-dark font-semibold">+ 新增稅金</button>
+            </div>
+
+            ${taxRecords.length === 0 ? `
+              <p class="text-xs text-milk-sub text-center py-4">尚無稅金繳納紀錄（系統不會自行假設已繳納）</p>
+            ` : `
+              <div class="space-y-2">
+                ${taxRecords.map(t => `
+                  <div onclick="app.openTaxModal('${t.id}')" class="p-3.5 rounded-2xl border border-milk-border flex items-center justify-between gap-2 cursor-pointer">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-milk-text">${t.year} 年 ${Utils.escapeHtml(t.taxType)}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${t.status === '已繳納' ? 'bg-milk-successBg text-milk-success' : 'bg-milk-warnBg text-milk-warn'}">${Utils.escapeHtml(t.status)}</span>
+                      </div>
+                      <p class="text-[11px] text-milk-sub mt-0.5">${t.paidDate ? `繳納日：${Utils.formatDate(t.paidDate, settings.dateFormat)}` : '尚未填寫繳納日'}</p>
+                    </div>
+                    <span class="text-sm font-bold text-milk-text">${Utils.formatMoney(t.amount, settings.currency)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 子頁面：車輛履歷時間軸（整合所有事件 + 轉售匯出）
+      // --------------------------------------------------------------------------
+      renderTimelinePage() {
+        const { vehicle, maintenanceRecords, expenseRecords, mileageRecords, insuranceRecords, taxRecords, settings } = this.state;
+        const events = [];
+
+        // 1. 購車事件
+        if (vehicle.purchaseDate) {
+          events.push({
+            date: vehicle.purchaseDate,
+            mileage: vehicle.purchaseMileage,
+            type: '購車',
+            title: `購入 ${vehicle.year} ${vehicle.brand} ${vehicle.model} (${vehicle.trim})`,
+            cost: vehicle.purchasePrice,
+            detail: `購入里程 ${Number(vehicle.purchaseMileage).toLocaleString()} km`
+          });
+        }
+
+        // 2. 保養與維修
+        maintenanceRecords.forEach(m => {
+          events.push({
+            date: m.date,
+            mileage: m.mileage,
+            type: m.type === '定期保養' ? '保養' : (m.type === '事故維修' ? '事故' : '維修'),
+            title: `${m.type}${m.vendor ? ` @ ${m.vendor}` : ''}`,
+            cost: m.totalAmount,
+            detail: m.note || ''
+          });
+        });
+
+        // 3. 獨立費用（排除保養單）
+        expenseRecords.forEach(e => {
+          if (e.linkedMaintenanceId) return;
+          events.push({
+            date: e.date,
+            mileage: e.mileage,
+            type: e.type.includes('險') ? '保險' : (e.type.includes('稅') || e.type.includes('燃費') ? '稅金' : '支出'),
+            title: `${e.type}${e.vendor ? ` @ ${e.vendor}` : ''}`,
+            cost: e.amount,
+            detail: e.note || ''
+          });
+        });
+
+        // 4. 里程更新
+        mileageRecords.forEach(mr => {
+          events.push({
+            date: mr.date,
+            mileage: mr.mileage,
+            type: '里程',
+            title: `里程紀錄更新至 ${Number(mr.mileage).toLocaleString()} km`,
+            cost: null,
+            detail: mr.note || ''
+          });
+        });
+
+        // 5. 保險與稅金獨立紀錄
+        insuranceRecords.forEach(ins => {
+          const syncedType = ins.policyType === '強制險' ? '強制險' : '任意險';
+          const hasSyncedExpense = expenseRecords.some(e =>
+            (e.syncSourceType === 'insurance' && e.syncSourceId === ins.id) ||
+            (!e.syncSourceType && e.type === syncedType && Number(e.amount) === Number(ins.premium) &&
+              e.vendor === ins.company && e.note === `${ins.policyType} 保費` && e.date === ins.startDate)
+          );
+          if (hasSyncedExpense) return;
+          events.push({
+            date: ins.startDate || ins.endDate,
+            mileage: null,
+            type: '保險',
+            title: `${ins.policyType} (${ins.company})`,
+            cost: ins.premium,
+            detail: `保單編號：${ins.policyNumber || '未填'}`
+          });
+        });
+        taxRecords.forEach(t => {
+          const syncedType = t.taxType === '使用牌照稅' ? '牌照稅' : '汽燃費';
+          const hasSyncedExpense = expenseRecords.some(e =>
+            (e.syncSourceType === 'tax' && e.syncSourceId === t.id) ||
+            (!e.syncSourceType && e.type === syncedType && Number(e.amount) === Number(t.amount) &&
+              e.vendor === '監理站/稅捐處' && e.note === `${t.year} 年 ${t.taxType}`)
+          );
+          if (hasSyncedExpense) return;
+          events.push({
+            date: t.paidDate || `${t.year}-01-01`,
+            mileage: null,
+            type: '稅金',
+            title: `${t.year} 年 ${t.taxType} (${t.status})`,
+            cost: t.amount,
+            detail: t.note || ''
+          });
+        });
+
+        const f = this.filters;
+        const years = [...new Set(events.map(e => (e.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+
+        const filtered = events
+          .filter(e => {
+            if (f.timelineType !== 'ALL' && e.type !== f.timelineType) return false;
+            if (f.timelineYear !== 'ALL' && !(e.date || '').startsWith(f.timelineYear)) return false;
+            if (f.timelineSearch.trim()) {
+              const kw = f.timelineSearch.trim().toLowerCase();
+              if (!`${e.title} ${e.detail} ${e.type}`.toLowerCase().includes(kw)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        return `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button onclick="app.navigate('more')" class="w-9 h-9 rounded-xl bg-white border border-milk-border flex items-center justify-center">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+              <div>
+                <h2 class="text-lg font-bold text-milk-text">車輛完整履歷時間軸</h2>
+                <p class="text-xs text-milk-sub">整合全車歷史事件，支援轉售履歷匯出</p>
+              </div>
+            </div>
+            <button onclick="app.exportResaleTimelineCSV()" class="px-3 py-2 rounded-xl bg-milk-light text-milk-dark text-xs font-semibold flex items-center gap-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>匯出履歷</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-4 shadow-soft border border-milk-border space-y-2.5">
+            <input type="text" value="${Utils.escapeHtml(f.timelineSearch)}" oninput="app.updateFilter('timelineSearch', this.value)"
+              placeholder="搜尋事件關鍵字..." class="w-full px-3.5 py-2 rounded-xl bg-milk-bg border border-milk-border text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <select onchange="app.updateFilter('timelineType', this.value)" class="px-2.5 py-2 rounded-xl bg-milk-bg border border-milk-border text-xs">
+                <option value="ALL">全部事件類型</option>
+                ${['購車', '保養', '維修', '里程', '保險', '稅金', '事故', '支出'].map(t => `<option value="${t}" ${f.timelineType === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+              <select onchange="app.updateFilter('timelineYear', this.value)" class="px-2.5 py-2 rounded-xl bg-milk-bg border border-milk-border text-xs">
+                <option value="ALL">全部年份</option>
+                ${years.map(y => `<option value="${y}" ${f.timelineYear === y ? 'selected' : ''}>${y} 年</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-milk-border">
+            ${filtered.map(ev => `
+              <div class="relative bg-white rounded-2xl p-4 shadow-soft border border-milk-border">
+                <span class="absolute -left-[17px] top-5 w-2.5 h-2.5 rounded-full bg-milk-primary ring-4 ring-milk-bg"></span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-milk-bg text-milk-dark text-[10px] font-bold">${ev.type}</span>
+                    <span class="text-xs text-milk-sub">${Utils.formatDate(ev.date, settings.dateFormat)}</span>
+                  </div>
+                  ${ev.cost !== null && ev.cost !== undefined ? `<span class="text-xs font-bold text-milk-text">${Utils.formatMoney(ev.cost, settings.currency)}</span>` : ''}
+                </div>
+                <h4 class="text-sm font-bold text-milk-text mt-1.5">${Utils.escapeHtml(ev.title)}</h4>
+                ${ev.mileage ? `<p class="text-[11px] text-milk-dark mt-0.5">里程：${Number(ev.mileage).toLocaleString()} km</p>` : ''}
+                ${ev.detail ? `<p class="text-xs text-milk-sub mt-1">${Utils.escapeHtml(ev.detail)}</p>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // 子頁面：資料備份、CSV 匯出與系統設定
+      // --------------------------------------------------------------------------
+      renderBackupSettingsPage() {
+        const { settings, vehicle } = this.state;
+        return `
+          <div class="flex items-center gap-2">
+            <button onclick="app.navigate('more')" class="w-9 h-9 rounded-xl bg-white border border-milk-border flex items-center justify-center">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+              <h2 class="text-lg font-bold text-milk-text">資料備份與系統設定</h2>
+              <p class="text-xs text-milk-sub">本機資料安全管理、JSON 備份與偏好設定</p>
+            </div>
+          </div>
+
+          <!-- JSON 完整備份與還原 -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3.5">
+            <h3 class="text-sm font-bold text-milk-text flex items-center gap-2">
+              <i data-lucide="hard-drive-download" class="w-4 h-4 text-milk-primary"></i>
+              <span>JSON 完整資料備份與還原（含照片附件）</span>
+            </h3>
+            <p class="text-xs text-milk-sub leading-relaxed">
+              將車輛設定、所有保養明細、耗材週期、費用與收據照片完整打包下載。更換手機或清除瀏覽器快取前請務必執行備份。
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="app.handleExportJSON()" class="py-3 px-3 rounded-2xl bg-milk-dark text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>匯出 JSON 備份</span>
+              </button>
+              <label class="py-3 px-3 rounded-2xl bg-milk-light text-milk-dark text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>選擇備份檔還原</span>
+                <input type="file" accept=".json,application/json" onchange="app.handleSelectRestoreFile(event)" class="hidden" />
+              </label>
+            </div>
+          </section>
+
+          <!-- CSV 報表匯出（Excel UTF-8 BOM 相容） -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3">
+            <h3 class="text-sm font-bold text-milk-text flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-milk-primary"></i>
+              <span>Excel CSV 報表匯出（UTF-8 BOM）</span>
+            </h3>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="app.exportCSVByType('maintenance')" class="p-2.5 rounded-xl bg-milk-bg text-milk-text text-xs font-medium text-left flex items-center justify-between">
+                <span>保養紀錄 CSV</span><i data-lucide="download" class="w-3.5 h-3.5 text-milk-sub"></i>
+              </button>
+              <button onclick="app.exportCSVByType('repair')" class="p-2.5 rounded-xl bg-milk-bg text-milk-text text-xs font-medium text-left flex items-center justify-between">
+                <span>維修紀錄 CSV</span><i data-lucide="download" class="w-3.5 h-3.5 text-milk-sub"></i>
+              </button>
+              <button onclick="app.exportCSVByType('expenses')" class="p-2.5 rounded-xl bg-milk-bg text-milk-text text-xs font-medium text-left flex items-center justify-between">
+                <span>用車費用 CSV</span><i data-lucide="download" class="w-3.5 h-3.5 text-milk-sub"></i>
+              </button>
+              <button onclick="app.exportCSVByType('mileage')" class="p-2.5 rounded-xl bg-milk-bg text-milk-text text-xs font-medium text-left flex items-center justify-between">
+                <span>里程紀錄 CSV</span><i data-lucide="download" class="w-3.5 h-3.5 text-milk-sub"></i>
+              </button>
+              <button onclick="app.exportCSVByType('consumables')" class="p-2.5 rounded-xl bg-milk-bg text-milk-text text-xs font-medium text-left flex items-center justify-between col-span-2">
+                <span>耗材週期狀態 CSV</span><i data-lucide="download" class="w-3.5 h-3.5 text-milk-sub"></i>
+              </button>
+            </div>
+          </section>
+
+          <!-- 系統偏好與提醒門檻設定 -->
+          <form onsubmit="app.saveAppSettings(event)" class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-4">
+            <h3 class="text-sm font-bold text-milk-text flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-milk-primary"></i>
+              <span>提醒門檻與顯示設定</span>
+            </h3>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">里程提前提醒門檻 (km)</label>
+                <input type="number" name="remindKmThreshold" min="0" required value="${settings.remindKmThreshold}"
+                  class="w-full px-3 py-2 rounded-xl bg-milk-bg border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">日期提前提醒門檻 (天)</label>
+                <input type="number" name="remindDaysThreshold" min="0" required value="${settings.remindDaysThreshold}"
+                  class="w-full px-3 py-2 rounded-xl bg-milk-bg border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">貨幣符號</label>
+                <select name="currency" class="w-full px-3 py-2 rounded-xl bg-milk-bg border border-milk-border text-sm">
+                  <option value="NT$" ${settings.currency === 'NT$' ? 'selected' : ''}>NT$ (新台幣)</option>
+                  <option value="$" ${settings.currency === '$' ? 'selected' : ''}>$</option>
+                  <option value="¥" ${settings.currency === '¥' ? 'selected' : ''}>¥</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">日期格式</label>
+                <select name="dateFormat" class="w-full px-3 py-2 rounded-xl bg-milk-bg border border-milk-border text-sm">
+                  <option value="YYYY/MM/DD" ${settings.dateFormat === 'YYYY/MM/DD' ? 'selected' : ''}>YYYY/MM/DD</option>
+                  <option value="YYYY-MM-DD" ${settings.dateFormat === 'YYYY-MM-DD' ? 'selected' : ''}>YYYY-MM-DD</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-2xl bg-milk-dark text-white text-xs font-semibold active:scale-95">儲存系統設定</button>
+          </form>
+
+          <!-- 車輛管理與危險操作區 -->
+          <section class="bg-white rounded-3xl p-5 shadow-soft border border-milk-border space-y-3">
+            <h3 class="text-sm font-bold text-milk-text">車輛資料與重設</h3>
+            <button onclick="app.openVehicleModal('${vehicle.id}')" class="w-full py-2.5 rounded-2xl bg-milk-bg text-milk-text text-xs font-semibold">編輯目前車輛基本資料 (${Utils.escapeHtml(vehicle.brand)} ${Utils.escapeHtml(vehicle.model)})</button>
+            <button onclick="app.confirmResetAllData()" class="w-full py-2.5 rounded-2xl bg-milk-dangerBg text-milk-danger text-xs font-semibold">清除所有本機資料並恢復出廠預設</button>
+          </section>
+        `;
+      }
+
+      // --------------------------------------------------------------------------
+      // Modal 1：車輛基本資料編輯與多車切換/新增（預留多車管理）
+      // --------------------------------------------------------------------------
+      openVehicleModal(editVehicleId = null) {
+        const { vehicles, vehicle } = this.state;
+        const target = editVehicleId ? vehicles.find(v => v.id === editVehicleId) : vehicle;
+
+        const html = `
+          <!-- 多車切換列 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-milk-text">已建立車輛 (${vehicles.length})</span>
+              <button type="button" onclick="app.openAddNewVehicleForm()" class="text-xs text-milk-dark font-semibold">+ 新增第二台車</button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar">
+              ${vehicles.map(v => `
+                <button type="button" onclick="app.switchVehicle('${v.id}')"
+                  class="px-3 py-2 rounded-2xl border text-xs font-medium shrink-0 ${v.id === vehicle.id ? 'bg-milk-dark text-white border-milk-dark' : 'bg-white text-milk-text border-milk-border'}">
+                  ${v.year} ${Utils.escapeHtml(v.brand)} ${Utils.escapeHtml(v.model)} ${v.plateNumber ? `(${Utils.escapeHtml(v.plateNumber)})` : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <form onsubmit="app.saveVehicleForm(event, '${target.id}')" class="space-y-3 pt-2 border-t border-milk-border">
+            <h4 class="text-xs font-bold text-milk-dark">編輯車輛基本資料</h4>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">品牌 *</label>
+                <input type="text" name="brand" required value="${Utils.escapeHtml(target.brand)}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">車型 *</label>
+                <input type="text" name="model" required value="${Utils.escapeHtml(target.model)}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">年份 *</label>
+                <input type="number" name="year" required value="${target.year}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">等級</label>
+                <input type="text" name="trim" value="${Utils.escapeHtml(target.trim || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">排氣量</label>
+                <input type="text" name="displacement" value="${Utils.escapeHtml(target.displacement || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">車牌號碼</label>
+                <input type="text" name="plateNumber" placeholder="例如：ABC-1234" value="${Utils.escapeHtml(target.plateNumber || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">購入日期 *</label>
+                <input type="date" name="purchaseDate" required value="${target.purchaseDate}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">購入價格 (元)</label>
+                <input type="number" name="purchasePrice" min="0" value="${target.purchasePrice}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">購入里程 (km) *</label>
+                <input type="number" name="purchaseMileage" min="0" required value="${target.purchaseMileage}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">目前里程 (km) *</label>
+                <input type="number" name="currentMileage" min="0" required value="${target.currentMileage}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">指定保修廠</label>
+              <input type="text" name="designatedShop" placeholder="請填寫合約或慣用保修廠名稱" value="${Utils.escapeHtml(target.designatedShop || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold active:scale-95">儲存車輛資料</button>
+          </form>
+        `;
+        this.openModal('車輛管理與基本資料', html);
+      }
+
+      openAddNewVehicleForm() {
+        const html = `
+          <form onsubmit="app.createNewVehicle(event)" class="space-y-3">
+            <p class="text-xs text-milk-sub">新增車輛後，系統會建立獨立的資料空間，不會影響原本的 Livina 紀錄。</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">品牌 *</label>
+                <input type="text" name="brand" required placeholder="例如：Toyota" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">車型 *</label>
+                <input type="text" name="model" required placeholder="例如：Altis" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">年份 *</label>
+                <input type="number" name="year" required value="${new Date().getFullYear()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">車牌號碼</label>
+                <input type="text" name="plateNumber" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">購入日期 *</label>
+                <input type="date" name="purchaseDate" required value="${Utils.todayStr()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">目前里程 (km) *</label>
+                <input type="number" name="currentMileage" required min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">建立新車輛並切換</button>
+          </form>
+        `;
+        this.openModal('新增車輛', html);
+      }
+
+      async createNewVehicle(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const newId = Utils.uid('veh');
+        const curKm = Number(fd.get('currentMileage')) || 0;
+        const veh = {
+          id: newId,
+          brand: fd.get('brand').trim(),
+          model: fd.get('model').trim(),
+          year: Number(fd.get('year')),
+          trim: '',
+          displacement: '',
+          fuelType: '汽油',
+          transmission: '自排',
+          plateNumber: fd.get('plateNumber').trim(),
+          purchaseDate: fd.get('purchaseDate'),
+          purchasePrice: 0,
+          purchaseMileage: curKm,
+          currentMileage: curKm,
+          designatedShop: '',
+          createdAt: new Date().toISOString()
+        };
+        await this.db.put('vehicles', veh);
+        for (let i = 0; i < DEFAULT_CONSUMABLES_TEMPLATE.length; i++) {
+          const tpl = DEFAULT_CONSUMABLES_TEMPLATE[i];
+          await this.db.put('consumables', {
+            id: Utils.uid('con'),
+            vehicleId: newId,
+            name: tpl.name,
+            brand: '', partModel: '', spec: '',
+            lastReplacedDate: '', lastReplacedMileage: null,
+            cycleMonths: tpl.months, cycleKm: tpl.km,
+            nextDueDate: '', nextDueMileage: null,
+            lastCost: null, note: tpl.note, isSuggestedCycle: true
+          });
+        }
+        await this.switchVehicle(newId);
+        this.closeModal();
+        this.toast('已建立並切換至新車輛');
+      }
+
+      async switchVehicle(vehicleId) {
+        this.state.settings.activeVehicleId = vehicleId;
+        await this.db.put('appSettings', this.state.settings);
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast(`已切換車輛：${this.state.vehicle.brand} ${this.state.vehicle.model}`);
+      }
+
+      async saveVehicleForm(e, vehicleId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const existing = await this.db.get('vehicles', vehicleId);
+        const purchaseKm = Number(fd.get('purchaseMileage'));
+        const currentKm = Number(fd.get('currentMileage'));
+
+        if (currentKm < purchaseKm) {
+          this.toast('目前里程不可低於購入里程', 'error');
+          return;
+        }
+
+        const updated = {
+          ...existing,
+          brand: fd.get('brand').trim(),
+          model: fd.get('model').trim(),
+          year: Number(fd.get('year')),
+          trim: fd.get('trim').trim(),
+          displacement: fd.get('displacement').trim(),
+          plateNumber: fd.get('plateNumber').trim(),
+          purchaseDate: fd.get('purchaseDate'),
+          purchasePrice: Number(fd.get('purchasePrice')) || 0,
+          purchaseMileage: purchaseKm,
+          currentMileage: currentKm,
+          designatedShop: fd.get('designatedShop').trim()
+        };
+
+        await this.db.put('vehicles', updated);
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('車輛資料已更新');
+      }
+
+      // --------------------------------------------------------------------------
+      // Modal 2：保養維修紀錄新增 / 編輯（單筆多零件 + 關聯耗材自動同步 + Blob 照片）
+      // --------------------------------------------------------------------------
+      openMaintenanceModal(editId = null, prefillConsumableId = null) {
+        const { vehicle, maintenanceRecords, maintenanceItems, consumables } = this.state;
+        const rec = editId ? maintenanceRecords.find(r => r.id === editId) : null;
+        const existingItems = editId ? maintenanceItems.filter(i => i.maintenanceId === editId) : [];
+
+        // 若從提醒中心點擊，預帶該耗材項目
+        let initialItems = existingItems;
+        if (!editId && prefillConsumableId) {
+          const c = consumables.find(x => x.id === prefillConsumableId);
+          if (c) {
+            initialItems = [{
+              id: Utils.uid('mitem'),
+              consumableId: c.id,
+              itemName: c.name,
+              brand: c.brand || '',
+              partModel: c.partModel || '',
+              qty: 1,
+              unitPrice: c.lastCost || 0
+            }];
+          }
+        }
+        if (initialItems.length === 0) {
+          initialItems = [{ id: Utils.uid('mitem'), consumableId: '', itemName: '', brand: '', partModel: '', qty: 1, unitPrice: 0 }];
+        }
+
+        const html = `
+          <form id="maintForm" onsubmit="app.saveMaintenanceForm(event, '${editId || ''}')" class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保養日期 *</label>
+                <input type="date" name="date" required value="${rec ? rec.date : Utils.todayStr()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">當時里程 (km) *</label>
+                <input type="number" name="mileage" required min="0" value="${rec ? rec.mileage : vehicle.currentMileage}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保養類型 *</label>
+                <select name="type" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">
+                  ${MAINTENANCE_TYPES.map(t => `<option value="${t}" ${rec?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">維修廠商</label>
+                <input type="text" name="vendor" placeholder="原廠 / 保修廠名稱" value="${Utils.escapeHtml(rec?.vendor || vehicle.designatedShop || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">維修地址</label>
+              <input type="text" name="address" placeholder="選填" value="${Utils.escapeHtml(rec?.address || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+
+            <!-- 動態多零件項目區 -->
+            <div class="space-y-2.5 pt-2 border-t border-milk-border">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-milk-text">保養 / 更換零件明細（可關聯耗材自動更新週期）</span>
+                <button type="button" onclick="app.addMaintItemRow()" class="px-2.5 py-1 rounded-lg bg-milk-light text-milk-dark text-xs font-semibold">+ 新增零件</button>
+              </div>
+              <div id="maintItemsContainer" class="space-y-2.5">
+                ${initialItems.map((it, idx) => this.renderMaintItemRowHTML(it, idx)).join('')}
+              </div>
+            </div>
+
+            <!-- 工資、其他費用與自動總金額 -->
+            <div class="grid grid-cols-3 gap-2.5 pt-2 border-t border-milk-border">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">工資 (元)</label>
+                <input type="number" id="maintLaborCost" name="laborCost" min="0" value="${rec?.laborCost || 0}" oninput="app.recalcMaintTotal()" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">其他費用 (元)</label>
+                <input type="number" id="maintOtherCost" name="otherCost" min="0" value="${rec?.otherCost || 0}" oninput="app.recalcMaintTotal()" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">總金額 (自動/可調)</label>
+                <input type="number" id="maintTotalAmount" name="totalAmount" min="0" required value="${rec?.totalAmount || 0}" class="w-full px-3 py-2 rounded-xl bg-milk-bg border border-milk-primary font-bold text-milk-dark text-sm" />
+              </div>
+            </div>
+
+            <!-- 附件上傳（維修照片、收據、估價單） -->
+            <div class="space-y-2 pt-2 border-t border-milk-border">
+              <label class="block text-xs font-bold text-milk-text">維修照片 / 收據 / 估價單附件（可多選）</label>
+              <input type="file" id="maintFilesInput" accept="image/*" multiple class="w-full text-xs text-milk-sub file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-milk-light file:text-milk-dark file:font-semibold" />
+            </div>
+
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">備註</label>
+              <textarea name="note" rows="2" placeholder="技師建議、下次注意事項..." class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">${Utils.escapeHtml(rec?.note || '')}</textarea>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-milk-dark text-white text-sm font-bold shadow-sm active:scale-95">儲存保養紀錄並同步耗材</button>
+          </form>
+        `;
+        this.openModal(editId ? '編輯保養維修紀錄' : '新增保養維修紀錄', html);
+        setTimeout(() => this.recalcMaintTotal(), 50);
+      }
+
+      renderMaintItemRowHTML(item = {}) {
+        const { consumables } = this.state;
+        return `
+          <div class="maint-item-row bg-white p-3 rounded-2xl border border-milk-border space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <select onchange="app.onSelectConsumableForItem(this)" class="item-consumable-select flex-1 px-2.5 py-1.5 rounded-xl bg-milk-bg border border-milk-border text-xs">
+                <option value="">-- 選擇關聯耗材（自動更新週期）--</option>
+                ${consumables.map(c => `<option value="${c.id}" ${item.consumableId === c.id ? 'selected' : ''}>${Utils.escapeHtml(c.name)}</option>`).join('')}
+              </select>
+              <button type="button" onclick="this.closest('.maint-item-row').remove(); app.recalcMaintTotal();" class="text-milk-danger p-1" aria-label="移除項目">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" placeholder="保養/零件名稱 *" required value="${Utils.escapeHtml(item.itemName || '')}" class="item-name px-2.5 py-1.5 rounded-xl bg-white border border-milk-border text-xs" />
+              <input type="text" placeholder="品牌 (如 Nissan/Mobil)" value="${Utils.escapeHtml(item.brand || '')}" class="item-brand px-2.5 py-1.5 rounded-xl bg-white border border-milk-border text-xs" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <input type="text" placeholder="零件型號" value="${Utils.escapeHtml(item.partModel || '')}" class="item-model px-2.5 py-1.5 rounded-xl bg-white border border-milk-border text-xs" />
+              <input type="number" min="0.1" step="0.1" placeholder="數量" value="${item.qty || 1}" oninput="app.recalcMaintTotal()" class="item-qty px-2.5 py-1.5 rounded-xl bg-white border border-milk-border text-xs" />
+              <input type="number" min="0" placeholder="單價" value="${item.unitPrice || 0}" oninput="app.recalcMaintTotal()" class="item-price px-2.5 py-1.5 rounded-xl bg-white border border-milk-border text-xs" />
+            </div>
+          </div>
+        `;
+      }
+
+      addMaintItemRow() {
+        const container = document.getElementById('maintItemsContainer');
+        const div = document.createElement('div');
+        div.innerHTML = this.renderMaintItemRowHTML({});
+        container.appendChild(div.firstElementChild);
+        if (window.lucide) lucide.createIcons();
+      }
+
+      onSelectConsumableForItem(selectEl) {
+        const cid = selectEl.value;
+        if (!cid) return;
+        const c = this.state.consumables.find(x => x.id === cid);
+        if (!c) return;
+        const row = selectEl.closest('.maint-item-row');
+        const nameInput = row.querySelector('.item-name');
+        const brandInput = row.querySelector('.item-brand');
+        const modelInput = row.querySelector('.item-model');
+        if (!nameInput.value) nameInput.value = c.name;
+        if (!brandInput.value && c.brand) brandInput.value = c.brand;
+        if (!modelInput.value && c.partModel) modelInput.value = c.partModel;
+      }
+
+      recalcMaintTotal() {
+        let partsSum = 0;
+        document.querySelectorAll('.maint-item-row').forEach(row => {
+          const qty = Number(row.querySelector('.item-qty')?.value) || 0;
+          const price = Number(row.querySelector('.item-price')?.value) || 0;
+          partsSum += qty * price;
+        });
+        const labor = Number(document.getElementById('maintLaborCost')?.value) || 0;
+        const other = Number(document.getElementById('maintOtherCost')?.value) || 0;
+        const totalEl = document.getElementById('maintTotalAmount');
+        if (totalEl) {
+          totalEl.value = Math.round(partsSum + labor + other);
+        }
+      }
+
+      async saveMaintenanceForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const date = fd.get('date');
+        const mileage = Number(fd.get('mileage'));
+        const totalAmount = Number(fd.get('totalAmount'));
+
+        if (mileage < 0 || totalAmount < 0) {
+          this.toast('里程與金額不可為負數', 'error');
+          return;
+        }
+
+        const recordId = editId || Utils.uid('maint');
+        const vid = this.state.vehicle.id;
+
+        // 收集所有零件明細
+        const rows = [...document.querySelectorAll('.maint-item-row')];
+        const itemsToSave = [];
+        for (const row of rows) {
+          const itemName = row.querySelector('.item-name').value.trim();
+          const qty = Number(row.querySelector('.item-qty').value);
+          const unitPrice = Number(row.querySelector('.item-price').value) || 0;
+          if (!itemName) {
+            this.toast('請填寫所有零件項目名稱', 'error');
+            return;
+          }
+          if (qty <= 0) {
+            this.toast('零件數量必須大於零', 'error');
+            return;
+          }
+          itemsToSave.push({
+            id: Utils.uid('mitem'),
+            vehicleId: vid,
+            maintenanceId: recordId,
+            consumableId: row.querySelector('.item-consumable-select').value || '',
+            itemName,
+            brand: row.querySelector('.item-brand').value.trim(),
+            partModel: row.querySelector('.item-model').value.trim(),
+            qty,
+            unitPrice,
+            subtotal: Math.round(qty * unitPrice)
+          });
+        }
+
+        // 編輯時記錄新舊關聯耗材，儲存後依完整保養履歷重新計算
+        const oldItems = editId ? this.state.maintenanceItems.filter(i => i.maintenanceId === editId) : [];
+        const affectedConsumableIds = new Set([
+          ...oldItems.map(i => i.consumableId),
+          ...itemsToSave.map(i => i.consumableId)
+        ].filter(Boolean));
+        for (const oi of oldItems) await this.db.delete('maintenanceItems', oi.id);
+
+        const maintRecord = {
+          id: recordId,
+          vehicleId: vid,
+          date,
+          mileage,
+          type: fd.get('type'),
+          vendor: fd.get('vendor').trim(),
+          address: fd.get('address').trim(),
+          laborCost: Number(fd.get('laborCost')) || 0,
+          otherCost: Number(fd.get('otherCost')) || 0,
+          totalAmount,
+          note: fd.get('note').trim(),
+          updatedAt: new Date().toISOString()
+        };
+
+        await this.db.put('maintenanceRecords', maintRecord);
+        for (const it of itemsToSave) await this.db.put('maintenanceItems', it);
+        await this.recalculateConsumables(vid, [...affectedConsumableIds]);
+        await this.recalculateVehicleMileage(vid);
+
+        // 處理附件照片（IndexedDB Blob）
+        const fileInput = document.getElementById('maintFilesInput');
+        if (fileInput && fileInput.files.length > 0) {
+          for (const file of fileInput.files) {
+            const compressed = await Utils.compressImage(file);
+            await this.db.put('attachments', {
+              id: Utils.uid('att'),
+              vehicleId: vid,
+              parentId: recordId,
+              parentType: 'maintenance',
+              fileName: file.name,
+              mimeType: compressed.type || file.type,
+              blob: compressed,
+              createdAt: new Date().toISOString()
+            });
+          }
+        }
+
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('保養維修紀錄已儲存，耗材週期已同步更新');
+      }
+
+      // 查看保養維修詳情（含照片 Blob 預覽、編輯、刪除）
+      viewMaintenanceDetail(recordId) {
+        const { maintenanceRecords, maintenanceItems, attachments, settings } = this.state;
+        const rec = maintenanceRecords.find(r => r.id === recordId);
+        if (!rec) return;
+        const items = maintenanceItems.filter(i => i.maintenanceId === recordId);
+        const atts = attachments.filter(a => a.parentId === recordId);
+
+        const photoUrls = atts.map(a => ({
+          id: a.id,
+          name: a.fileName,
+          url: a.blob ? URL.createObjectURL(a.blob) : ''
+        }));
+
+        const html = `
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl p-4 border border-milk-border space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-0.5 rounded-lg bg-milk-light/60 text-milk-dark text-xs font-bold">${Utils.escapeHtml(rec.type)}</span>
+                <span class="text-lg font-bold text-milk-dark">${Utils.formatMoney(rec.totalAmount, settings.currency)}</span>
+              </div>
+              <p class="text-xs text-milk-sub">日期：${Utils.formatDate(rec.date, settings.dateFormat)} ｜ 里程：${Number(rec.mileage).toLocaleString()} km</p>
+              <p class="text-xs text-milk-text">廠商：${Utils.escapeHtml(rec.vendor || '未填寫')} ${rec.address ? `(${Utils.escapeHtml(rec.address)})` : ''}</p>
+              ${rec.note ? `<p class="text-xs text-milk-sub bg-milk-bg p-2.5 rounded-xl mt-2">${Utils.escapeHtml(rec.note)}</p>` : ''}
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-milk-border space-y-2">
+              <h4 class="text-xs font-bold text-milk-text">零件與費用明細</h4>
+              <div class="divide-y divide-milk-border text-xs">
+                ${items.map(it => `
+                  <div class="py-2 flex justify-between gap-2">
+                    <div>
+                      <span class="font-semibold text-milk-text">${Utils.escapeHtml(it.itemName)}</span>
+                      <span class="text-milk-sub block text-[11px]">${Utils.escapeHtml(it.brand)} ${Utils.escapeHtml(it.partModel)} × ${it.qty}</span>
+                    </div>
+                    <span class="font-medium">${Utils.formatMoney(it.subtotal, settings.currency)}</span>
+                  </div>
+                `).join('')}
+                <div class="py-2 flex justify-between text-milk-sub">
+                  <span>工資費用</span><span>${Utils.formatMoney(rec.laborCost || 0, settings.currency)}</span>
+                </div>
+                <div class="py-2 flex justify-between text-milk-sub">
+                  <span>其他費用</span><span>${Utils.formatMoney(rec.otherCost || 0, settings.currency)}</span>
+                </div>
+              </div>
+            </div>
+
+            ${photoUrls.length > 0 ? `
+              <div class="space-y-2">
+                <h4 class="text-xs font-bold text-milk-text">附件照片 (${photoUrls.length})</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  ${photoUrls.map(p => `
+                    <a href="${p.url}" target="_blank" class="block rounded-2xl overflow-hidden border border-milk-border bg-white">
+                      <img src="${p.url}" alt="${Utils.escapeHtml(p.name)}" class="w-full h-36 object-cover" />
+                    </a>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="flex gap-2.5 pt-2">
+              <button onclick="app.openMaintenanceModal('${rec.id}')" class="flex-1 py-3 rounded-2xl bg-milk-dark text-white text-xs font-semibold">編輯紀錄</button>
+              <button onclick="app.deleteMaintenanceRecord('${rec.id}')" class="py-3 px-4 rounded-2xl bg-milk-dangerBg text-milk-danger text-xs font-semibold">刪除</button>
+            </div>
+          </div>
+        `;
+        this.openModal('保養維修單詳情', html);
+      }
+
+      deleteMaintenanceRecord(recordId) {
+        this.confirmDialog({
+          title: '刪除保養維修紀錄',
+          message: '確定要刪除此筆紀錄與相關照片嗎？此操作無法復原。',
+          confirmText: '確定刪除',
+          isDanger: true,
+          onConfirm: async () => {
+            const items = this.state.maintenanceItems.filter(i => i.maintenanceId === recordId);
+            const affectedConsumableIds = [...new Set(items.map(i => i.consumableId).filter(Boolean))];
+            await this.db.delete('maintenanceRecords', recordId);
+            for (const it of items) await this.db.delete('maintenanceItems', it.id);
+            await this.recalculateConsumables(this.state.vehicle.id, affectedConsumableIds);
+            await this.recalculateVehicleMileage(this.state.vehicle.id);
+            const atts = this.state.attachments.filter(a => a.parentId === recordId);
+            for (const att of atts) await this.db.delete('attachments', att.id);
+
+            await this.reloadAllData();
+            this.closeModal();
+            this.render();
+            this.toast('已刪除保養紀錄');
+          }
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // Modal 3：耗材編輯與新增
+      // --------------------------------------------------------------------------
+      openConsumableModal(editId = null) {
+        const c = editId ? this.state.consumables.find(x => x.id === editId) : null;
+        const html = `
+          <form onsubmit="app.saveConsumableForm(event, '${editId || ''}')" class="space-y-3">
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">耗材名稱 *</label>
+              <input type="text" name="name" required value="${Utils.escapeHtml(c?.name || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">品牌</label>
+                <input type="text" name="brand" value="${Utils.escapeHtml(c?.brand || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">型號</label>
+                <input type="text" name="partModel" value="${Utils.escapeHtml(c?.partModel || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">規格</label>
+                <input type="text" name="spec" placeholder="如 5W-30" value="${Utils.escapeHtml(c?.spec || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-milk-border">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">建議更換週期 (公里)</label>
+                <input type="number" name="cycleKm" min="0" value="${c?.cycleKm || ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">建議更換週期 (月)</label>
+                <input type="number" name="cycleMonths" min="0" value="${c?.cycleMonths || ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">最後更換日期</label>
+                <input type="date" name="lastReplacedDate" value="${c?.lastReplacedDate || ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">最後更換里程 (km)</label>
+                <input type="number" name="lastReplacedMileage" min="0" value="${c?.lastReplacedMileage ?? ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">備註（週期為建議值，可依個人駕駛習慣微調）</label>
+              <textarea name="note" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">${Utils.escapeHtml(c?.note || '')}</textarea>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+              <button type="submit" class="flex-1 py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">儲存並重算下次期限</button>
+              ${editId ? `<button type="button" onclick="app.deleteConsumable('${editId}')" class="px-4 py-3 rounded-2xl bg-milk-dangerBg text-milk-danger text-xs font-semibold">刪除</button>` : ''}
+            </div>
+          </form>
+        `;
+        this.openModal(editId ? '設定耗材週期與基準' : '新增自訂耗材', html);
+      }
+
+      async saveConsumableForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const cycleKm = fd.get('cycleKm') !== '' ? Number(fd.get('cycleKm')) : null;
+        const cycleMonths = fd.get('cycleMonths') !== '' ? Number(fd.get('cycleMonths')) : null;
+        const lastDate = fd.get('lastReplacedDate') || '';
+        const lastKm = fd.get('lastReplacedMileage') !== '' ? Number(fd.get('lastReplacedMileage')) : null;
+
+        const nextDueDate = (lastDate && cycleMonths) ? Utils.addMonths(lastDate, cycleMonths) : '';
+        const nextDueMileage = (lastKm !== null && cycleKm) ? lastKm + cycleKm : null;
+
+        const record = {
+          id: editId || Utils.uid('con'),
+          vehicleId: this.state.vehicle.id,
+          name: fd.get('name').trim(),
+          brand: fd.get('brand').trim(),
+          partModel: fd.get('partModel').trim(),
+          spec: fd.get('spec').trim(),
+          cycleKm,
+          cycleMonths,
+          lastReplacedDate: lastDate,
+          lastReplacedMileage: lastKm,
+          nextDueDate,
+          nextDueMileage,
+          note: fd.get('note').trim()
+        };
+
+        await this.db.put('consumables', record);
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('耗材設定已更新');
+      }
+
+      deleteConsumable(id) {
+        this.confirmDialog({
+          title: '刪除耗材項目',
+          message: '確定要刪除此耗材追蹤項目嗎？',
+          confirmText: '刪除',
+          isDanger: true,
+          onConfirm: async () => {
+            await this.db.delete('consumables', id);
+            await this.reloadAllData();
+            this.closeModal();
+            this.render();
+            this.toast('已刪除耗材項目');
+          }
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // Modal 4：獨立用車費用新增 / 編輯
+      // --------------------------------------------------------------------------
+      openExpenseModal(editId = null) {
+        const { expenseRecords, vehicle } = this.state;
+        const exp = editId ? expenseRecords.find(x => x.id === editId) : null;
+
+        const html = `
+          <form onsubmit="app.saveExpenseForm(event, '${editId || ''}')" class="space-y-3">
+            <div class="p-2.5 rounded-xl bg-milk-bg text-[11px] text-milk-sub">
+              提示：若為完整保養或維修工單，建議直接至「保養」分頁新增，系統會自動計入總支出，避免重複記帳。
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">日期 *</label>
+                <input type="date" name="date" required value="${exp ? exp.date : Utils.todayStr()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">費用類型 *</label>
+                <select name="type" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">
+                  ${EXPENSE_TYPES.map(t => `<option value="${t}" ${(exp?.type || '汽油費') === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">金額 (元) *</label>
+                <input type="number" name="amount" required min="0" value="${exp ? exp.amount : ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">當時里程 (km)</label>
+                <input type="number" name="mileage" min="0" value="${exp ? (exp.mileage ?? '') : vehicle.currentMileage}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">付款方式</label>
+                <select name="paymentMethod" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">
+                  ${PAYMENT_METHODS.map(p => `<option value="${p}" ${exp?.paymentMethod === p ? 'selected' : ''}>${p}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">廠商 / 加油站</label>
+                <input type="text" name="vendor" placeholder="例如：中油直營" value="${Utils.escapeHtml(exp?.vendor || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">備註</label>
+              <input type="text" name="note" placeholder="選填" value="${Utils.escapeHtml(exp?.note || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+
+            <div class="flex gap-2 pt-2">
+              <button type="submit" class="flex-1 py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">儲存費用紀錄</button>
+              ${editId ? `<button type="button" onclick="app.deleteExpenseRecord('${editId}')" class="px-4 py-3 rounded-2xl bg-milk-dangerBg text-milk-danger text-xs font-semibold">刪除</button>` : ''}
+            </div>
+          </form>
+        `;
+        this.openModal(editId ? '編輯支出紀錄' : '新增用車支出', html);
+      }
+
+      async saveExpenseForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const amount = Number(fd.get('amount'));
+        const mileageVal = fd.get('mileage');
+        const mileage = mileageVal !== '' ? Number(mileageVal) : null;
+
+        if (amount < 0 || (mileage !== null && mileage < 0)) {
+          this.toast('金額與里程不可為負數', 'error');
+          return;
+        }
+
+        const record = {
+          id: editId || Utils.uid('exp'),
+          vehicleId: this.state.vehicle.id,
+          date: fd.get('date'),
+          type: fd.get('type'),
+          amount,
+          mileage,
+          paymentMethod: fd.get('paymentMethod'),
+          vendor: fd.get('vendor').trim(),
+          note: fd.get('note').trim()
+        };
+
+        await this.db.put('expenseRecords', record);
+
+        if (mileage !== null && mileage > Number(this.state.vehicle.currentMileage)) {
+          this.state.vehicle.currentMileage = mileage;
+          await this.db.put('vehicles', this.state.vehicle);
+        }
+
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('費用紀錄已儲存');
+      }
+
+      deleteExpenseRecord(id) {
+        this.confirmDialog({
+          title: '刪除費用紀錄',
+          message: '確定要刪除此筆支出紀錄嗎？',
+          confirmText: '刪除',
+          isDanger: true,
+          onConfirm: async () => {
+            await this.db.delete('expenseRecords', id);
+            await this.reloadAllData();
+            this.closeModal();
+            this.render();
+            this.toast('已刪除支出紀錄');
+          }
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // Modal 5：里程紀錄與合理性驗證
+      // --------------------------------------------------------------------------
+      openMileageModal(editId = null) {
+        const { vehicle, mileageRecords } = this.state;
+        const rec = editId ? mileageRecords.find(r => r.id === editId) : null;
+
+        const html = `
+          <form onsubmit="app.saveMileageForm(event, '${editId || ''}')" class="space-y-3">
+            <div class="p-3 rounded-2xl bg-milk-bg text-xs text-milk-text">
+              目前車輛總里程：<span class="font-bold text-milk-dark">${Number(vehicle.currentMileage).toLocaleString()} km</span>
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">紀錄日期 *</label>
+              <input type="date" name="date" required value="${rec ? rec.date : Utils.todayStr()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">儀表板里程 (km) *</label>
+              <input type="number" name="mileage" required min="0" value="${rec ? rec.mileage : vehicle.currentMileage}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-base font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">備註</label>
+              <input type="text" name="note" placeholder="例如：長途出遊、加油順便紀錄" value="${Utils.escapeHtml(rec?.note || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">儲存並更新提醒</button>
+          </form>
+        `;
+        this.openModal(editId ? '編輯里程紀錄' : '更新車輛里程', html);
+      }
+
+      async saveMileageForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const date = fd.get('date');
+        const mileage = Number(fd.get('mileage'));
+        const note = fd.get('note').trim();
+        const { vehicle, mileageRecords } = this.state;
+
+        if (mileage < Number(vehicle.purchaseMileage)) {
+          this.toast(`輸入里程不可低於購入里程 (${vehicle.purchaseMileage} km)`, 'error');
+          return;
+        }
+
+        // 檢查是否低於同日或更早日期的紀錄
+        const prevRecords = mileageRecords.filter(r => r.id !== editId && r.date <= date);
+        const maxPrevKm = prevRecords.reduce((max, r) => Math.max(max, Number(r.mileage)), Number(vehicle.purchaseMileage));
+
+        const commitSave = async () => {
+          const rec = {
+            id: editId || Utils.uid('mile'),
+            vehicleId: vehicle.id,
+            date,
+            mileage,
+            note
+          };
+          await this.db.put('mileageRecords', rec);
+
+          // 依購入、里程、保養與費用紀錄重新計算，避免覆蓋較新的維修/費用里程
+          await this.recalculateVehicleMileage(vehicle.id);
+
+          await this.reloadAllData();
+          this.closeModal();
+          this.render();
+          this.toast('里程已更新並重新計算所有耗材提醒');
+        };
+
+        if (mileage < maxPrevKm) {
+          this.confirmDialog({
+            title: '異常里程警告',
+            message: `輸入里程 (${mileage.toLocaleString()} km) 低於先前紀錄 (${maxPrevKm.toLocaleString()} km)，系統不會計算負數里程差。確定要儲存嗎？`,
+            confirmText: '仍要儲存',
+            onConfirm: commitSave
+          });
+        } else {
+          await commitSave();
+        }
+      }
+
+      deleteMileageRecord(id) {
+        this.confirmDialog({
+          title: '刪除里程紀錄',
+          message: '確定要刪除此筆里程紀錄嗎？',
+          confirmText: '刪除',
+          isDanger: true,
+          onConfirm: async () => {
+            await this.db.delete('mileageRecords', id);
+            await this.recalculateVehicleMileage(this.state.vehicle.id);
+            await this.reloadAllData();
+            this.render();
+            this.toast('已刪除里程紀錄');
+          }
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // Modal 6：保固、保險與稅金表單
+      // --------------------------------------------------------------------------
+      openWarrantyModal(editId = null) {
+        const w = editId ? this.state.warrantyRecords.find(x => x.id === editId) : null;
+        const html = `
+          <form onsubmit="app.saveWarrantyForm(event, '${editId || ''}')" class="space-y-3">
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">保固名稱 *</label>
+              <input type="text" name="name" required value="${Utils.escapeHtml(w?.name || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保固廠商</label>
+                <input type="text" name="provider" value="${Utils.escapeHtml(w?.provider || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">指定維修廠</label>
+                <input type="text" name="designatedShop" value="${Utils.escapeHtml(w?.designatedShop || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保固開始日期</label>
+                <input type="date" name="startDate" value="${w?.startDate || ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保固結束日期</label>
+                <input type="date" name="endDate" value="${w?.endDate || ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">起始里程 (km)</label>
+                <input type="number" name="startMileage" min="0" value="${w?.startMileage ?? this.state.vehicle.purchaseMileage}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保固里程上限 (+km)</label>
+                <input type="number" name="mileageLimit" min="0" value="${w?.mileageLimit ?? 50000}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">保固項目（以逗號分隔）</label>
+              <input type="text" name="coveredItems" value="${Utils.escapeHtml((w?.coveredItems || []).join('、'))}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">備註</label>
+              <textarea name="note" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">${Utils.escapeHtml(w?.note || '')}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">儲存保固合約</button>
+          </form>
+        `;
+        this.openModal('保固合約管理', html);
+      }
+
+      async saveWarrantyForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const itemsStr = fd.get('coveredItems').trim();
+        const coveredItems = itemsStr ? itemsStr.split(/[,，、]/).map(s => s.trim()).filter(Boolean) : [];
+        await this.db.put('warrantyRecords', {
+          id: editId || Utils.uid('war'),
+          vehicleId: this.state.vehicle.id,
+          name: fd.get('name').trim(),
+          provider: fd.get('provider').trim(),
+          designatedShop: fd.get('designatedShop').trim(),
+          startDate: fd.get('startDate') || '',
+          endDate: fd.get('endDate') || '',
+          startMileage: fd.get('startMileage') !== '' ? Number(fd.get('startMileage')) : null,
+          mileageLimit: fd.get('mileageLimit') !== '' ? Number(fd.get('mileageLimit')) : null,
+          coveredItems,
+          note: fd.get('note').trim()
+        });
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('保固合約已更新');
+      }
+
+      openInsuranceModal(editId = null) {
+        const ins = editId ? this.state.insuranceRecords.find(x => x.id === editId) : null;
+        const html = `
+          <form onsubmit="app.saveInsuranceForm(event, '${editId || ''}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">險種 *</label>
+                <select name="policyType" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">
+                  ${INSURANCE_TYPES.map(t => `<option value="${t}" ${ins?.policyType === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保險公司 *</label>
+                <input type="text" name="company" required placeholder="例如：富邦產險" value="${Utils.escapeHtml(ins?.company || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保單編號</label>
+                <input type="text" name="policyNumber" value="${Utils.escapeHtml(ins?.policyNumber || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保費 (元) *</label>
+                <input type="number" name="premium" required min="0" value="${ins?.premium ?? ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">投保生效日 *</label>
+                <input type="date" name="startDate" required value="${ins?.startDate || Utils.todayStr()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">保單到期日 *</label>
+                <input type="date" name="endDate" required value="${ins?.endDate || Utils.addMonths(Utils.todayStr(), 12)}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">保額與保障內容備註</label>
+              <textarea name="note" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">${Utils.escapeHtml(ins?.note || '')}</textarea>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-milk-text">
+              <input type="checkbox" name="syncToExpense" ${(!editId || ins?.syncToExpense) ? 'checked' : ''} class="rounded" />
+              <span>同步記一筆保費支出至「費用統計」</span>
+            </label>
+            <div class="flex gap-2 pt-2">
+              <button type="submit" class="flex-1 py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">儲存保單資料</button>
+              ${editId ? `<button type="button" onclick="app.deleteInsurance('${editId}')" class="px-4 py-3 rounded-2xl bg-milk-dangerBg text-milk-danger text-xs font-semibold">刪除</button>` : ''}
+            </div>
+          </form>
+        `;
+        this.openModal(editId ? '編輯保單資料' : '新增汽車保單', html);
+      }
+
+      async saveInsuranceForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const policyType = fd.get('policyType');
+        const premium = Number(fd.get('premium')) || 0;
+        const startDate = fd.get('startDate');
+        const company = fd.get('company').trim();
+
+        const id = editId || Utils.uid('ins');
+        const previous = editId ? this.state.insuranceRecords.find(x => x.id === editId) : null;
+        if (previous) {
+          const oldType = previous.policyType === '強制險' ? '強制險' : '任意險';
+          await this.removeLegacySyncedExpenses(this.state.vehicle.id, e =>
+            e.type === oldType && Number(e.amount) === Number(previous.premium) &&
+            e.vendor === previous.company && e.note === `${previous.policyType} 保費` &&
+            e.date === previous.startDate
+          );
+        }
+        const syncToExpense = fd.get('syncToExpense') === 'on' && premium > 0;
+        await this.db.put('insuranceRecords', {
+          id,
+          vehicleId: this.state.vehicle.id,
+          policyType,
+          company,
+          policyNumber: fd.get('policyNumber').trim(),
+          premium,
+          startDate,
+          endDate: fd.get('endDate'),
+          note: fd.get('note').trim(),
+          syncToExpense
+        });
+
+        const linkedExpenseId = `sync_ins_${id}`;
+        if (syncToExpense) {
+          await this.db.put('expenseRecords', {
+            id: linkedExpenseId,
+            vehicleId: this.state.vehicle.id,
+            syncSourceType: 'insurance',
+            syncSourceId: id,
+            date: startDate,
+            type: policyType === '強制險' ? '強制險' : '任意險',
+            amount: premium,
+            mileage: this.state.vehicle.currentMileage,
+            paymentMethod: '信用卡',
+            vendor: company,
+            note: `${policyType} 保費`
+          });
+        } else {
+          await this.db.delete('expenseRecords', linkedExpenseId);
+        }
+
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('保單紀錄已儲存');
+      }
+
+      async deleteInsurance(id) {
+        const previous = this.state.insuranceRecords.find(x => x.id === id);
+        if (previous) {
+          const oldType = previous.policyType === '強制險' ? '強制險' : '任意險';
+          await this.removeLegacySyncedExpenses(this.state.vehicle.id, e =>
+            e.type === oldType && Number(e.amount) === Number(previous.premium) &&
+            e.vendor === previous.company && e.note === `${previous.policyType} 保費` &&
+            e.date === previous.startDate
+          );
+        }
+        await this.db.delete('insuranceRecords', id);
+        await this.db.delete('expenseRecords', `sync_ins_${id}`);
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('已刪除保單');
+      }
+
+      openTaxModal(editId = null) {
+        const t = editId ? this.state.taxRecords.find(x => x.id === editId) : null;
+        const html = `
+          <form onsubmit="app.saveTaxForm(event, '${editId || ''}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">稅別 *</label>
+                <select name="taxType" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">
+                  <option value="使用牌照稅" ${t?.taxType === '使用牌照稅' ? 'selected' : ''}>使用牌照稅 (4月)</option>
+                  <option value="汽車燃料使用費" ${t?.taxType === '汽車燃料使用費' ? 'selected' : ''}>汽車燃料使用費 (7月)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">年度 *</label>
+                <input type="number" name="year" required value="${t?.year || new Date().getFullYear()}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">金額 (元) *</label>
+                <input type="number" name="amount" required min="0" value="${t?.amount ?? ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-milk-sub mb-1">繳納狀態 *</label>
+                <select name="status" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm">
+                  <option value="待繳納" ${t?.status === '待繳納' ? 'selected' : ''}>待繳納</option>
+                  <option value="已繳納" ${t?.status === '已繳納' ? 'selected' : ''}>已繳納</option>
+                  <option value="已逾期" ${t?.status === '已逾期' ? 'selected' : ''}>已逾期</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">實際繳納日期（已繳納時填寫）</label>
+              <input type="date" name="paidDate" value="${t?.paidDate || ''}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-milk-sub mb-1">備註</label>
+              <input type="text" name="note" value="${Utils.escapeHtml(t?.note || '')}" class="w-full px-3 py-2 rounded-xl bg-white border border-milk-border text-sm" />
+            </div>
+            <label class="flex items-center gap-2 text-xs text-milk-text">
+              <input type="checkbox" name="syncToExpense" ${(!editId || t?.syncToExpense) ? 'checked' : ''} class="rounded" />
+              <span>若為「已繳納」，同步計入費用統計</span>
+            </label>
+            <div class="flex gap-2 pt-2">
+              <button type="submit" class="flex-1 py-3 rounded-2xl bg-milk-dark text-white text-sm font-semibold">儲存稅金紀錄</button>
+              ${editId ? `<button type="button" onclick="app.deleteTax('${editId}')" class="px-4 py-3 rounded-2xl bg-milk-dangerBg text-milk-danger text-xs font-semibold">刪除</button>` : ''}
+            </div>
+          </form>
+        `;
+        this.openModal(editId ? '編輯稅金紀錄' : '新增牌照/燃料稅', html);
+      }
+
+      async saveTaxForm(e, editId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const taxType = fd.get('taxType');
+        const year = Number(fd.get('year'));
+        const amount = Number(fd.get('amount')) || 0;
+        const status = fd.get('status');
+        const paidDate = fd.get('paidDate') || '';
+
+        const id = editId || Utils.uid('tax');
+        const previous = editId ? this.state.taxRecords.find(x => x.id === editId) : null;
+        if (previous) {
+          const oldType = previous.taxType === '使用牌照稅' ? '牌照稅' : '汽燃費';
+          await this.removeLegacySyncedExpenses(this.state.vehicle.id, e =>
+            e.type === oldType && Number(e.amount) === Number(previous.amount) &&
+            e.vendor === '監理站/稅捐處' && e.note === `${previous.year} 年 ${previous.taxType}`
+          );
+        }
+        const syncToExpense = fd.get('syncToExpense') === 'on' && status === '已繳納' && amount > 0;
+        await this.db.put('taxRecords', {
+          id,
+          vehicleId: this.state.vehicle.id,
+          taxType,
+          year,
+          amount,
+          status,
+          paidDate,
+          note: fd.get('note').trim(),
+          syncToExpense
+        });
+
+        const linkedExpenseId = `sync_tax_${id}`;
+        if (syncToExpense) {
+          await this.db.put('expenseRecords', {
+            id: linkedExpenseId,
+            vehicleId: this.state.vehicle.id,
+            syncSourceType: 'tax',
+            syncSourceId: id,
+            date: paidDate || Utils.todayStr(),
+            type: taxType === '使用牌照稅' ? '牌照稅' : '汽燃費',
+            amount,
+            mileage: this.state.vehicle.currentMileage,
+            paymentMethod: '轉帳',
+            vendor: '監理站/稅捐處',
+            note: `${year} 年 ${taxType}`
+          });
+        } else {
+          await this.db.delete('expenseRecords', linkedExpenseId);
+        }
+
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('稅金紀錄已儲存');
+      }
+
+      async deleteTax(id) {
+        const previous = this.state.taxRecords.find(x => x.id === id);
+        if (previous) {
+          const oldType = previous.taxType === '使用牌照稅' ? '牌照稅' : '汽燃費';
+          await this.removeLegacySyncedExpenses(this.state.vehicle.id, e =>
+            e.type === oldType && Number(e.amount) === Number(previous.amount) &&
+            e.vendor === '監理站/稅捐處' && e.note === `${previous.year} 年 ${previous.taxType}`
+          );
+        }
+        await this.db.delete('taxRecords', id);
+        await this.db.delete('expenseRecords', `sync_tax_${id}`);
+        await this.reloadAllData();
+        this.closeModal();
+        this.render();
+        this.toast('已刪除稅金紀錄');
+      }
+
+      // --------------------------------------------------------------------------
+      // 備份、還原、CSV 匯出與重設操作
+      // --------------------------------------------------------------------------
+      async handleExportJSON() {
+        try {
+          await BackupService.exportFullJSON(this.db);
+          this.toast('已成功匯出完整 JSON 備份檔');
+        } catch (err) {
+          this.toast('匯出備份失敗：' + err.message, 'error');
+        }
+      }
+
+      handleSelectRestoreFile(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const { parsed, counts, approxSizeKB } = BackupService.validateBackupJSON(reader.result);
+            this.confirmDialog({
+              title: '確認還原備份資料',
+              message: `備份日期：${Utils.formatDate(parsed.backupDate.slice(0, 10))}｜檔案約 ${approxSizeKB} KB。包含車輛 ${counts.vehicles} 台、保養 ${counts.maintenanceRecords} 筆、費用 ${counts.expenseRecords} 筆、附件 ${counts.attachments} 件。系統將先自動匯出目前資料備份再覆蓋還原。`,
+              confirmText: '自動備份並還原',
+              isDanger: true,
+              onConfirm: async () => {
+                await BackupService.exportFullJSON(this.db);
+                await BackupService.restoreFromValidated(this.db, parsed);
+                await this.reloadAllData();
+                this.render();
+                this.toast('備份資料已完整還原並重新計算統計');
+              }
+            });
+          } catch (err) {
+            this.toast(err.message, 'error');
+          }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+      }
+
+      exportCSVByType(type) {
+        const { maintenanceRecords, maintenanceItems, mileageRecords, consumables, vehicle } = this.state;
+        const prefix = `${vehicle.brand}_${vehicle.model}_${Utils.todayStr()}`;
+
+        if (type === 'maintenance' || type === 'repair') {
+          const list = maintenanceRecords.filter(r => type === 'maintenance' ? r.type === '定期保養' : r.type !== '定期保養');
+          const rows = list.map(r => {
+            const items = maintenanceItems.filter(i => i.maintenanceId === r.id).map(i => `${i.itemName}(${i.brand})`).join(' / ');
+            return [r.date, r.mileage, r.type, r.vendor, items, r.laborCost, r.otherCost, r.totalAmount, r.note];
+          });
+          BackupService.downloadCSV(`${prefix}_${type}.csv`, ['日期', '里程', '類型', '廠商', '項目明細', '工資', '其他費用', '總金額', '備註'], rows);
+        } else if (type === 'expenses') {
+          const stats = StatsEngine.computeSummary(this.state);
+          const rows = stats.unified.map(u => [u.date, u.category, u.subType, u.amount, u.mileage || '', u.vendor, u.note]);
+          BackupService.downloadCSV(`${prefix}_用車費用.csv`, ['日期', '主分類', '細項', '金額', '里程', '廠商', '備註'], rows);
+        } else if (type === 'mileage') {
+          const rows = mileageRecords.map(m => [m.date, m.mileage, m.note]);
+          BackupService.downloadCSV(`${prefix}_里程紀錄.csv`, ['日期', '里程(km)', '備註'], rows);
+        } else if (type === 'consumables') {
+          const rows = consumables.map(c => [c.name, c.brand, c.partModel, c.cycleKm || '', c.cycleMonths || '', c.lastReplacedDate, c.lastReplacedMileage ?? '', c.nextDueDate, c.nextDueMileage ?? '']);
+          BackupService.downloadCSV(`${prefix}_耗材狀態.csv`, ['耗材名稱', '品牌', '型號', '建議里程週期', '建議月數週期', '上次更換日', '上次更換里程', '下次預計日', '下次預計里程'], rows);
+        }
+        this.toast('CSV 報表已下載（支援 Excel 中文開啟）');
+      }
+
+      exportResaleTimelineCSV() {
+        this.exportCSVByType('expenses');
+      }
+
+      async saveAppSettings(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        this.state.settings = {
+          ...this.state.settings,
+          remindKmThreshold: Number(fd.get('remindKmThreshold')) || 500,
+          remindDaysThreshold: Number(fd.get('remindDaysThreshold')) || 30,
+          currency: fd.get('currency'),
+          dateFormat: fd.get('dateFormat')
+        };
+        await this.db.put('appSettings', this.state.settings);
+        await this.reloadAllData();
+        this.render();
+        this.toast('系統設定已儲存');
+      }
+
+      confirmResetAllData() {
+        this.confirmDialog({
+          title: '警告：清除所有本機資料',
+          message: '此動作將永久刪除所有保養紀錄、費用、照片與設定，並恢復為 2017 Nissan Livina 初始狀態。強烈建議先執行 JSON 備份！',
+          confirmText: '我已備份，確定清除',
+          isDanger: true,
+          onConfirm: async () => {
+            for (const store of STORES) {
+              await this.db.clearStore(store);
+            }
+            await this.db.seedInitialDataIfNeeded();
+            await this.reloadAllData();
+            this.navigate('dashboard');
+            this.toast('所有資料已重設為出廠預設值');
+          }
+        });
+      }
+
+      updateFilter(key, val) {
+        this.filters[key] = val;
+        this.render();
+      }
+    }
+
+    // 啟動應用程式
+    const app = new CarCareApp();
+    window.addEventListener('DOMContentLoaded', () => app.init());
+  </script>
+</body>
+</html>
